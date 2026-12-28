@@ -33,7 +33,7 @@ const M = {
     await this.app.initialize();
     let r = null;
     // Autorisation refusée ou annulée chez Microsoft : l'Espace s'ouvre quand même avec ce qui est déjà permis
-    try { r = await this.app.handleRedirectPromise(); } catch (e) { console.warn(e && (e.errorCode || e.message)); if (!this.app.getAllAccounts().length) throw { msg: 'La connexion à Microsoft 365 n\'a pas abouti. Réessayez.' }; }
+    try { r = await this.app.handleRedirectPromise(); } catch (e) { this.refus = ((/AADSTS\d+/.exec((e && (e.errorMessage || e.message)) || '') || [])[0]) || (e && e.errorCode) || 'inconnu'; if (!this.app.getAllAccounts().length) throw { msg: 'La connexion à Microsoft 365 n\'a pas abouti. Réessayez.' }; }
     this.compte = (r && r.account) || this.app.getAllAccounts()[0] || null;
     if (!this.compte) return null;
     this.app.setActiveAccount(this.compte);
@@ -48,7 +48,7 @@ const M = {
     try { return (await this.app.acquireTokenSilent(req)).accessToken; }
     catch (e) {
       if (scopes === FICHIERS) { await this.app.acquireTokenRedirect(req); }
-      throw { code: 'autorisation', scopes, msg: 'Microsoft 365 demande votre autorisation.' };
+      throw { code: 'autorisation', scopes, msg: 'Microsoft 365 demande votre autorisation.', detail: ((/AADSTS\d+/.exec((e && (e.errorMessage || e.message)) || '') || [])[0]) || (e && (e.errorCode || e.name)) || '' };
     }
   },
   autoriser(quoi) { return this.app.acquireTokenRedirect({ scopes: quoi === 'a' ? AGENDA : quoi ? PARTAGE : MAIL, account: this.compte }); },
