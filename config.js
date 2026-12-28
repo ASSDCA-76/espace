@@ -1,0 +1,18 @@
+// Configuration de l'Espace ASSDCA.
+// Tant que clientId est vide, l'application fonctionne en MODE DÉMONSTRATION (données fictives, dans le navigateur).
+window.APP_CONFIG = {
+  // Annuaire Microsoft 365 de l'ASSDCA (Entra ID > Vue d'ensemble)
+  tenantId: "f5b9fb83-9922-4855-92a2-fda22aeeb876",
+  // Inscription d'application « Espace ASSDCA » (Entra ID > Inscriptions d'applications), distincte des autres applications
+  clientId: "",
+  // Bibliothèque SharePoint commune et dossiers utilisés
+  site: "assdca76200.sharepoint.com:/sites/intradoc",
+  bibliotheque: "/sites/intradoc/Documents partages",
+  dossierEspace: "Direction Générale ASSDCA/Application Espace",
+  dossierProjets: "Direction Générale ASSDCA/Instances/Conseil d'administration/Projets ASSDCA",
+  dossierCom: "Direction communication/Application communication",
+  suiviUrl: "https://assdca-76.github.io/suivi-projets/",
+  comUrl: "https://assdca-76.github.io/communication/",
+  // Administrateurs de secours : toujours administrateurs
+  admins: ["morgan.jovelin@assdca.fr"]
+};

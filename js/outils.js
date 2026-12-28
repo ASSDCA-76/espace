@@ -1,0 +1,65 @@
+/* Espace ASSDCA : outils communs */
+(function () {
+'use strict';
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pad = n => String(n).padStart(2, '0');
+const isoDay = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const today = () => isoDay(new Date());
+const parseD = s => { const [y, m, d] = s.slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d); };
+const addDays = (s, n) => { const d = parseD(s); d.setDate(d.getDate() + n); return isoDay(d); };
+const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+const court = s => { if (!s) return 'sans date'; const d = parseD(s); return `${d.getDate() === 1 ? '1er' : d.getDate()} ${MOIS[d.getMonth()]}${Math.abs(d - new Date()) > 180 * 864e5 ? ' ' + d.getFullYear() : ''}`; };
+const long = d => d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+const uid = () => { const a = new Uint8Array(9); crypto.getRandomValues(a); return [...a].map(x => x.toString(36).padStart(2, '0')).join('').slice(0, 14); };
+const initiales = n => String(n || '?').split(/[\s-]+/).filter((w, i) => i ? /^[\p{Lu}\d]/u.test(w) : /^[\p{L}\d]/u.test(w)).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '?';
+const clone = o => JSON.parse(JSON.stringify(o));
+const taille = n => n > 1e6 ? (n / 1e6).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' Mo' : Math.max(1, Math.round(n / 1e3)) + ' Ko';
+const adresses = s => String(s || '').split(/[;,\n]/).map(x => { const m = /<([^>]+)>/.exec(x); return (m ? m[1] : x).trim(); }).filter(Boolean);
+const adresseOk = a => /^[^@\s<>"']+@[^@\s<>"']+\.[a-z]{2,}$/i.test(a);
+const texteHtml = t => esc(t).replace(/\n/g, '<br>');
+const pluriel = (n, un, des) => n + ' ' + (n > 1 ? des : un);
+
+/* Nettoyage d'un email reçu : aucun script, aucun formulaire, aucune image distante. Le résultat est en plus affiché
+   dans un cadre isolé où les scripts sont interdits. */
+const INTERDITS = 'script,iframe,frame,frameset,object,embed,applet,form,input,button,select,textarea,link,meta,base,svg,math,audio,video,source,track,template,noscript,dialog';
+function nettoie(html, images) {
+  const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+  doc.querySelectorAll(INTERDITS).forEach(n => n.remove());
+  let bloquees = 0; const trompeurs = [];
+  doc.querySelectorAll('*').forEach(n => {
+    for (const a of [...n.attributes]) {
+      const k = a.name.toLowerCase();
+      if (k.startsWith('on') || ['srcset', 'background', 'formaction', 'action', 'ping', 'target', 'id', 'name', 'poster', 'data', 'longdesc', 'usemap'].includes(k)) n.removeAttribute(a.name);
+      if (k === 'style' && /url\s*\(|expression|@import|position\s*:\s*fixed/i.test(a.value)) n.removeAttribute(a.name);
+    }
+    if (n.tagName === 'STYLE') { if (/url\s*\(|@import/i.test(n.textContent)) n.remove(); }
+    if (n.tagName === 'IMG') {
+      const s = n.getAttribute('src') || ''; const cid = /^cid:(.+)$/i.exec(s);
+      const loc = cid && images && images[cid[1]];
+      if (loc) n.setAttribute('src', loc);
+      else if (!/^data:image\/(png|jpe?g|gif|webp);/i.test(s)) { if (/^https?:/i.test(s)) bloquees++; n.remove(); }
+    }
+    if (n.tagName === 'A' || n.tagName === 'AREA') {
+      const h = (n.getAttribute('href') || '').trim();
+      if (!/^(https?:|mailto:|tel:)/i.test(h)) n.removeAttribute('href');
+      else {
+        n.setAttribute('target', '_blank'); n.setAttribute('rel', 'noopener noreferrer nofollow');
+        const vu = /(?:https?:\/\/|www\.)([a-z0-9.-]+\.[a-z]{2,})/i.exec(n.textContent || '');
+        if (vu && /^https?:/i.test(h)) { let reel = ''; try { reel = new URL(h).hostname.toLowerCase(); } catch (e) { /* adresse illisible */ } const a = vu[1].toLowerCase().replace(/^www\./, ''), b = reel.replace(/^www\./, ''); if (a !== b && !b.endsWith('.' + a) && !/safelinks\.protection\.outlook\.com$/.test(b)) trompeurs.push([vu[1], reel]); }
+        n.setAttribute('title', h.slice(0, 200));
+      }
+    }
+  });
+  const styles = [...doc.querySelectorAll('style')].map(s => s.outerHTML).join('');
+  return { html: styles + doc.body.innerHTML, bloquees, trompeurs };
+}
+const page = corps => `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'"><style>html,body{margin:0;overflow-y:hidden;background:#fff;color:#101828;font:16px/1.6 'Segoe UI',system-ui,sans-serif;overflow-wrap:anywhere}img{max-width:100%;height:auto}table{max-width:100%}pre{white-space:pre-wrap}a{color:#1C1C68}</style></head><body>${corps}</body></html>`;
+function monte(hote, corps) {
+  const f = document.createElement('iframe');
+  f.setAttribute('sandbox', 'allow-same-origin allow-popups allow-popups-to-escape-sandbox'); // jamais allow-scripts
+  f.title = 'Contenu du message'; f.srcdoc = page(corps);
+  f.onload = () => { try { const d = f.contentDocument; const h = () => { f.style.height = Math.min(12000, Math.ceil(d.body.getBoundingClientRect().height) + 6) + 'px'; }; h(); new ResizeObserver(h).observe(d.body); } catch (e) { f.style.height = '70vh'; } };
+  hote.replaceChildren(f);
+}
+window.O = { esc, today, addDays, court, long, uid, initiales, clone, taille, adresses, adresseOk, texteHtml, pluriel, nettoie, monte, parseD, isoDay };
+})();

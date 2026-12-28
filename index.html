@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; manifest-src 'self'; connect-src 'self' https://login.microsoftonline.com https://graph.microsoft.com https://*.sharepoint.com https://outlook.office.com https://outlook.office365.com; frame-src https://login.microsoftonline.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1C1C68">
+<title>Espace ASSDCA</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="app.css?v=1">
+</head>
+<body>
+<div id="app"><div class="splash"><img src="logo.png" alt="Logo de l'ASSDCA"><p>Chargement…</p></div></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<noscript>Cette application a besoin de JavaScript.</noscript>
+<script src="config.js?v=1"></script>
+<script src="vendor/msal-browser.min.js"></script>
+<script src="guard.js?v=1"></script>
+<script src="js/outils.js?v=1"></script>
+<script src="js/microsoft.js?v=1"></script>
+<script src="js/demo.js?v=1"></script>
+<script src="js/app.js?v=1"></script>
+</body>
+</html>

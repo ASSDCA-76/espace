@@ -1,0 +1,244 @@
+/* Espace ASSDCA : liaison avec Microsoft 365 (emails dans Outlook, données dans SharePoint).
+   Chaque appel est fait au nom de la personne connectée : elle ne peut rien ouvrir de plus que dans Outlook et SharePoint. */
+(function () {
+'use strict';
+const { uid } = window.O;
+const CFG = window.APP_CONFIG || {};
+const G = 'https://graph.microsoft.com/v1.0';
+const FICHIERS = ['User.Read', 'Files.ReadWrite.All'];
+const MAIL = ['Mail.ReadWrite', 'Mail.Send'];
+const PARTAGE = ['Mail.ReadWrite.Shared', 'Mail.Send.Shared'];
+const DOSSIER_SUIVI = 'Espace ASSDCA - suivi';
+const CHAMPS = 'id,subject,from,toRecipients,receivedDateTime,sentDateTime,lastModifiedDateTime,isRead,isDraft,hasAttachments,conversationId,internetMessageId,bodyPreview,categories,webLink';
+const J = { 'Content-Type': 'application/json' };
+const LIMITE_PJ = 20e6, PETITE_PJ = 3e6;
+
+// Le suivi est rangé en texte codé pour qu'Outlook ne le remette pas en forme
+const code = o => { const b = new TextEncoder().encode(JSON.stringify(o)); let s = ''; b.forEach(x => { s += String.fromCharCode(x); }); return btoa(s); };
+const decode = t => { const s = atob(String(t).replace(/[^A-Za-z0-9+/=]/g, '')); return JSON.parse(new TextDecoder().decode(Uint8Array.from(s, c => c.charCodeAt(0)))); };
+const enc = p => p.split('/').map(x => encodeURIComponent(x).replace(/'/g, '%27')).join('/');
+const gens = l => (l || []).map(r => ({ nom: (r.emailAddress || {}).name || (r.emailAddress || {}).address || '', email: ((r.emailAddress || {}).address || '').toLowerCase() }));
+const vers = l => l.map(a => ({ emailAddress: { address: a } }));
+
+const M = {
+  demo: false, app: null, compte: null, drive: null, suiviDir: {}, suiviId: {},
+
+  /* Connexion */
+  async init() {
+    this.app = new msal.PublicClientApplication({
+      auth: { clientId: CFG.clientId, authority: 'https://login.microsoftonline.com/' + CFG.tenantId, redirectUri: location.origin + location.pathname.replace(/index\.html$/, '') },
+      cache: { cacheLocation: 'sessionStorage' }
+    });
+    await this.app.initialize();
+    const r = await this.app.handleRedirectPromise();
+    this.compte = (r && r.account) || this.app.getAllAccounts()[0] || null;
+    if (!this.compte) return null;
+    this.app.setActiveAccount(this.compte);
+    const me = await this.g('/me?$select=displayName,mail,userPrincipalName');
+    return { nom: me.displayName, email: (me.mail || me.userPrincipalName || '').toLowerCase() };
+  },
+  login() { return this.app.loginRedirect({ scopes: FICHIERS }); },
+  logout() { return this.app.logoutRedirect({ account: this.compte }); },
+  async jeton(scopes) {
+    const req = { scopes, account: this.compte };
+    try { return (await this.app.acquireTokenSilent(req)).accessToken; }
+    catch (e) {
+      if (scopes === FICHIERS) { await this.app.acquireTokenRedirect(req); }
+      throw { code: 'autorisation', scopes, msg: 'Microsoft 365 demande votre autorisation.' };
+    }
+  },
+  autoriser(partage) { return this.app.acquireTokenRedirect({ scopes: partage ? PARTAGE : MAIL, account: this.compte }); },
+  async g(chemin, o = {}) {
+    for (let essai = 0; ; essai++) {
+      const t = await this.jeton(o.scopes || FICHIERS);
+      const url = chemin.startsWith('http') ? chemin : G + chemin;
+      if (!url.startsWith(G + '/')) throw { code: 'adresse', msg: 'Adresse refusée.' }; // le jeton ne part que vers Microsoft Graph
+      let r;
+      try { r = await fetch(url, { method: o.method || 'GET', headers: Object.assign({ Authorization: 'Bearer ' + t }, o.headers), body: o.body, cache: 'no-store' }); }
+      catch (e) { throw { code: 'reseau', msg: 'Connexion à Microsoft 365 impossible. Vérifiez votre accès à internet.' }; }
+      if ((r.status === 429 || r.status === 503) && essai < 3) { await new Promise(ok => setTimeout(ok, Math.min(20, +r.headers.get('Retry-After') || 2 * (essai + 1)) * 1000)); continue; }
+      if (r.status === 404 && o.vide) return null;
+      if (!r.ok) { let m = ''; try { m = (await r.json()).error.message; } catch (e) { /* réponse vide */ } throw { code: r.status, msg: r.status === 403 ? 'Vos droits Microsoft 365 ne permettent pas cette action.' : 'Microsoft 365 a refusé : ' + (m || 'erreur ' + r.status), detail: m }; }
+      if (o.brut) return r;
+      if (r.status === 204 || r.status === 202) return null;
+      return r.json();
+    }
+  },
+
+  /* SharePoint */
+  async biblio() {
+    if (this.drive) return this.drive;
+    const site = await this.g('/sites/' + CFG.site.replace(':/', ':/').split('/').map((x, i) => i ? encodeURIComponent(x) : x).join('/'));
+    const ds = (await this.g(`/sites/${site.id}/drives`)).value;
+    const d = ds.find(x => decodeURIComponent(new URL(x.webUrl).pathname) === CFG.bibliotheque);
+    if (!d) throw { code: 'config', msg: 'La bibliothèque SharePoint indiquée dans config.js est introuvable.' };
+    return (this.drive = d.id);
+  },
+  async lis(chemin) {
+    const d = await this.biblio();
+    const meta = await this.g(`/drives/${d}/root:/${enc(chemin)}`, { vide: true });
+    if (!meta) return { data: null, etag: null };
+    const r = await this.g(`/drives/${d}/items/${meta.id}/content`, { brut: true });
+    try { return { data: JSON.parse(await r.text()), etag: meta.eTag, id: meta.id }; }
+    catch (e) { throw { code: 'json', msg: 'Le fichier ' + chemin.split('/').pop() + ' est illisible.' }; }
+  },
+  async ecris(chemin, data, etag) {
+    const d = await this.biblio();
+    // Sans version connue, le fichier ne doit pas déjà exister : on n'écrase jamais à l'aveugle
+    const q = etag ? '' : '?@microsoft.graph.conflictBehavior=fail';
+    try { return (await this.g(`/drives/${d}/root:/${enc(chemin)}:/content${q}`, { method: 'PUT', headers: Object.assign({}, J, etag ? { 'If-Match': etag } : {}), body: JSON.stringify(data, null, 1) })).eTag; }
+    catch (e) { throw e.code === 409 ? { code: 412, msg: e.msg } : e; }
+  },
+  E: n => CFG.dossierEspace + '/' + n,
+  lisAcces() { return this.lis(this.E('acces.json')); },
+  ecrisAcces(d, t) { return this.ecris(this.E('acces.json'), d, t); },
+  lisModeles() { return this.lis(this.E('modeles.json')); },
+  ecrisModeles(d, t) { return this.ecris(this.E('modeles.json'), d, t); },
+  async demande(u) {
+    const n = 'Demandes/' + u.email.replace(/[^a-z0-9@._-]/gi, '_') + '.json';
+    try { await this.ecris(this.E(n), { nom: u.nom, email: u.email, le: new Date().toISOString() }, null); return true; }
+    catch (e) { return e.code === 412; }
+  },
+  async demandes() {
+    const d = await this.biblio();
+    const r = await this.g(`/drives/${d}/root:/${enc(this.E('Demandes'))}:/children?$top=200&$select=id,name,createdBy,createdDateTime`, { vide: true });
+    // L'identité vient de SharePoint (auteur réel du fichier), pas du contenu écrit par le demandeur
+    return ((r && r.value) || []).filter(f => /\.json$/.test(f.name)).map(f => { const u = (f.createdBy || {}).user || {}; return { id: f.id, nom: u.displayName || f.name, email: (u.email || f.name.replace(/\.json$/, '')).toLowerCase(), le: f.createdDateTime }; });
+  },
+  async oublieDemande(id) { const d = await this.biblio(); await this.g(`/drives/${d}/items/${id}`, { method: 'DELETE', vide: true }); },
+  // À l'approbation : lecture de l'Espace, modification des modèles seulement
+  async ouvreDossier(email) {
+    const d = await this.biblio();
+    const inv = (chemin, role) => this.g(`/drives/${d}/root:/${enc(chemin)}:/invite`, { method: 'POST', headers: J, body: JSON.stringify({ recipients: [{ email }], roles: [role], requireSignIn: true, sendInvitation: false }) });
+    await inv(this.E('acces.json'), 'read'); await inv(this.E('modeles.json'), 'write');
+  },
+  async fermeDossier(email) {
+    const d = await this.biblio();
+    for (const n of ['acces.json', 'modeles.json']) {
+      const ps = (await this.g(`/drives/${d}/root:/${enc(this.E(n))}:/permissions`, { vide: true }) || { value: [] }).value;
+      for (const p of ps) { const u = ((p.grantedToV2 || {}).user || (p.grantedToV2 || {}).siteUser || {}); if (!p.inheritedFrom && (u.email || '').toLowerCase() === email && !(p.roles || []).includes('owner')) await this.g(`/drives/${d}/root:/${enc(this.E(n))}:/permissions/${p.id}`, { method: 'DELETE' }); }
+    }
+  },
+
+  /* Projets et communication : mêmes fichiers que les applications existantes */
+  async lisProjets() {
+    const d = await this.biblio();
+    const [ann, dirs] = await Promise.all([this.lis(CFG.dossierProjets + '/annuaire.json'), this.g(`/drives/${d}/root:/${enc(CFG.dossierProjets + '/Projets')}:/children?$select=id,name,folder&$top=999`, { vide: true })]);
+    const ids = dirs ? dirs.value.filter(x => x.folder).map(x => x.id) : ((ann.data || {}).index || []);
+    const l = await Promise.all(ids.map(id => this.lisProjet(id).catch(() => null)));
+    return { annuaire: ann.data || { personnes: [] }, projets: l.filter(p => p && p.data) };
+  },
+  async lisProjet(id) {
+    const d = await this.biblio();
+    const meta = await this.g(`/drives/${d}/items/${id}:/projet.json`, { vide: true });
+    if (!meta) return null;
+    return { key: id, data: await (await this.g(`/drives/${d}/items/${meta.id}/content`, { brut: true })).json(), etag: meta.eTag };
+  },
+  async ecrisProjet(id, data, etag) { const d = await this.biblio(); return (await this.g(`/drives/${d}/items/${id}:/projet.json:/content`, { method: 'PUT', headers: Object.assign({ 'If-Match': etag }, J), body: JSON.stringify(data, null, 1) })).eTag; },
+  lisCom() { return this.lis(CFG.dossierCom + '/communication.json'); },
+  ecrisCom(d, t) { return this.ecris(CFG.dossierCom + '/communication.json', d, t); },
+
+  /* Emails */
+  base: b => b.id === 'moi' ? '/me' : '/users/' + encodeURIComponent(b.adresse),
+  m(b, chemin, o = {}) { return this.g(chemin.startsWith('http') ? chemin : this.base(b) + chemin, Object.assign({}, o, { scopes: b.id === 'moi' ? MAIL : PARTAGE, headers: Object.assign({ Prefer: 'IdType="ImmutableId"' }, o.headers) })); },
+  forme(b, x, dossier) {
+    const f = gens([x.from || {}])[0];
+    return { id: x.id, cle: x.internetMessageId || x.id, box: b.id, dossier, de: f, a: gens(x.toRecipients), sujet: x.subject || '(sans objet)', date: dossier === 'drafts' ? x.lastModifiedDateTime : (dossier === 'sentitems' ? x.sentDateTime : x.receivedDateTime) || x.receivedDateTime, lu: x.isRead, pj: x.hasAttachments, conv: x.conversationId, apercu: x.bodyPreview || '', cats: x.categories || [], lien: x.webLink || '' };
+  },
+  async liste(b, dossier, o = {}) {
+    let u = o.suite;
+    if (!u) u = `/mailFolders/${dossier}/messages?$top=${o.n || 50}&$select=${CHAMPS}` + (o.cherche ? '&$search=' + encodeURIComponent('"' + o.cherche.replace(/["\\]/g, ' ') + '"') : '&$orderby=' + (dossier === 'drafts' ? 'lastModifiedDateTime' : dossier === 'sentitems' ? 'sentDateTime' : 'receivedDateTime') + '%20desc');
+    const r = await this.m(b, u);
+    return { items: r.value.map(x => this.forme(b, x, dossier)), suite: r['@odata.nextLink'] || null };
+  },
+  async ouvre(b, id) {
+    const x = await this.m(b, `/messages/${encodeURIComponent(id)}?$select=body,toRecipients,ccRecipients,replyTo,subject,from,internetMessageId,webLink,isDraft`);
+    const as = await this.m(b, `/messages/${encodeURIComponent(id)}/attachments?$select=id,name,size,contentType,isInline`);
+    const pjs = [], images = {};
+    for (const a of as.value) {
+      if (a.isInline && /^image\/(png|jpe?g|gif|webp)$/i.test(a.contentType || '') && a.size < 3e6) {
+        try { const c = await this.m(b, `/messages/${encodeURIComponent(id)}/attachments/${encodeURIComponent(a.id)}`); if (c.contentId && c.contentBytes) { images[c.contentId] = `data:${a.contentType};base64,${c.contentBytes}`; continue; } } catch (e) { /* image ignorée */ }
+      }
+      if (!a.isInline) pjs.push({ id: a.id, nom: a.name || 'fichier', taille: a.size, type: a.contentType || '' });
+    }
+    return { html: x.body.contentType === 'html' ? x.body.content : window.O.texteHtml(x.body.content), a: gens(x.toRecipients), cc: gens(x.ccRecipients), pjs, images, lien: x.webLink || '' };
+  },
+  async pieceJointe(b, id, a) { return (await this.m(b, `/messages/${encodeURIComponent(id)}/attachments/${encodeURIComponent(a)}/$value`, { brut: true })).blob(); },
+  maj(b, id, p) { return this.m(b, '/messages/' + encodeURIComponent(id), { method: 'PATCH', headers: J, body: JSON.stringify(p) }); },
+  lu(b, id, v) { return this.maj(b, id, { isRead: v }); },
+  categories(b, id, c) { return this.maj(b, id, { categories: c }); },
+  range(b, id, dossier) { return this.m(b, `/messages/${encodeURIComponent(id)}/move`, { method: 'POST', headers: J, body: JSON.stringify({ destinationId: dossier }) }); },
+
+  /* Écriture : on prépare toujours un brouillon, puis on l'envoie */
+  async prepare(b, e) {
+    let id = e.brouillon, corps = e.html;
+    if (e.mode !== 'nouveau' && !id) {
+      const action = e.mode === 'transferer' ? 'createForward' : e.mode === 'repondreTous' ? 'createReplyAll' : 'createReply';
+      const d = await this.m(b, `/messages/${encodeURIComponent(e.ref)}/${action}`, { method: 'POST', headers: J, body: '{}' });
+      id = d.id;
+      const cite = d.body.content, pos = /<body[^>]*>/i.exec(cite);
+      corps = pos ? cite.slice(0, pos.index + pos[0].length) + e.html + '<br>' + cite.slice(pos.index + pos[0].length) : e.html + '<br>' + cite;
+    }
+    const msg = { subject: e.sujet, body: { contentType: 'HTML', content: corps }, toRecipients: vers(e.a), ccRecipients: vers(e.cc) };
+    if (b.id !== 'moi') msg.from = { emailAddress: { address: b.adresse } };
+    if (id) await this.maj(b, id, msg);
+    else id = (await this.m(b, '/messages', { method: 'POST', headers: J, body: JSON.stringify(msg) })).id;
+    e.brouillon = id; // en cas d'échec ensuite, on reprend ce brouillon au lieu d'en créer un second
+    while (e.fichiers.length) { await this.joint(b, id, e.fichiers[0]); e.fichiers.shift(); }
+    return id;
+  },
+  async joint(b, id, f) {
+    if (f.size > LIMITE_PJ) throw { msg: `« ${f.name} » dépasse 20 Mo. Déposez-le dans SharePoint et envoyez le lien.` };
+    const p = `/messages/${encodeURIComponent(id)}/attachments`;
+    if (f.size <= PETITE_PJ) {
+      const o = new Uint8Array(await f.arrayBuffer()); let s = '';
+      for (let i = 0; i < o.length; i += 32768) s += String.fromCharCode.apply(null, o.subarray(i, i + 32768));
+      await this.m(b, p, { method: 'POST', headers: J, body: JSON.stringify({ '@odata.type': '#microsoft.graph.fileAttachment', name: f.name, contentType: f.type || 'application/octet-stream', contentBytes: btoa(s) }) });
+      return;
+    }
+    const s = await this.m(b, p + '/createUploadSession', { method: 'POST', headers: J, body: JSON.stringify({ AttachmentItem: { attachmentType: 'file', name: f.name, size: f.size } }) });
+    const L = 327680 * 9;
+    for (let i = 0; i < f.size; i += L) {
+      const fin = Math.min(i + L, f.size);
+      const r = await fetch(s.uploadUrl, { method: 'PUT', headers: { 'Content-Range': `bytes ${i}-${fin - 1}/${f.size}`, 'Content-Type': 'application/octet-stream' }, body: f.slice(i, fin) });
+      if (!r.ok) throw { msg: `L'envoi de « ${f.name} » a été interrompu.` };
+    }
+  },
+  async envoie(b, e) { const id = await this.prepare(b, e); await this.m(b, `/messages/${encodeURIComponent(id)}/send`, { method: 'POST' }); },
+  brouillon(b, e) { return this.prepare(b, e); },
+
+  /* Suivi : une fiche par message, rangée dans un dossier masqué de la boîte elle-même.
+     Seules les personnes qui ont accès à la boîte dans Outlook peuvent donc le lire. */
+  async dirSuivi(b, creer) {
+    if (this.suiviDir[b.id]) return this.suiviDir[b.id];
+    const r = await this.m(b, `/mailFolders?includeHiddenFolders=true&$top=200&$select=id,displayName`);
+    let d = r.value.find(x => x.displayName === DOSSIER_SUIVI);
+    if (!d && creer) d = await this.m(b, '/mailFolders', { method: 'POST', headers: J, body: JSON.stringify({ displayName: DOSSIER_SUIVI, isHidden: true }) });
+    return d ? (this.suiviDir[b.id] = d.id) : null;
+  },
+  async lisSuivi(b) {
+    const d = await this.dirSuivi(b, false), out = {}; this.suiviId[b.id] = {};
+    let u = d && `/mailFolders/${d}/messages?$top=100&$select=id,subject,body&$orderby=lastModifiedDateTime%20desc`;
+    for (let i = 0; u && i < 10; i++) {
+      const r = await this.m(b, u, { headers: { Prefer: 'IdType="ImmutableId", outlook.body-content-type="text"' } });
+      for (const x of r.value) { if (out[x.subject]) continue; try { out[x.subject] = decode(x.body.content); this.suiviId[b.id][x.subject] = x.id; } catch (e) { /* fiche illisible ignorée */ } }
+      u = r['@odata.nextLink'];
+    }
+    return out;
+  },
+  // On relit la fiche juste avant d'écrire pour garder ce qu'un collègue vient d'ajouter
+  async ecrisSuivi(b, cle, fn) {
+    const d = await this.dirSuivi(b, true), ids = this.suiviId[b.id] = this.suiviId[b.id] || {};
+    let f = {}, x = null;
+    const P = { Prefer: 'IdType="ImmutableId", outlook.body-content-type="text"' };
+    if (ids[cle]) x = await this.m(b, `/messages/${encodeURIComponent(ids[cle])}?$select=id,body`, { headers: P, vide: true });
+    if (!x) x = (await this.m(b, `/mailFolders/${d}/messages?$top=1&$select=id,body&$filter=${encodeURIComponent(`subject eq '${cle.replace(/'/g, "''")}'`)}`, { headers: P })).value[0] || null;
+    if (x) { ids[cle] = x.id; try { f = decode(x.body.content); } catch (e) { /* fiche refaite */ } }
+    fn(f); f.maj = new Date().toISOString();
+    const c = { subject: cle, body: { contentType: 'text', content: code(f) } };
+    if (x) await this.maj(b, x.id, c); else ids[cle] = (await this.m(b, `/mailFolders/${d}/messages`, { method: 'POST', headers: J, body: JSON.stringify(c) })).id;
+    return f;
+  }
+};
+window.MICROSOFT = M;
+})();
