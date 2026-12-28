@@ -88,5 +88,14 @@ function signe(s, src) {
   const u = s.lienU && !window.GUARD.checkUrl(s.lienU, true) ? s.lienU : '';
   return [s.avant ? texteHtml(s.avant) : '', imageOk(s.img) ? `<img src="${esc(src || s.img)}"${s.w ? ` width="${+s.w}"` : ''} alt="Signature" style="max-width:100%;height:auto">` : '', s.apres ? texteHtml(s.apres) : '', s.lienT ? (u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(s.lienT)}</a>` : esc(s.lienT)) : ''].filter(Boolean).join('<br>');
 }
-window.O = { lignes, commun, signe, imageOk, esc, today, addDays, court, long, uid, initiales, clone, taille, adresses, adresseOk, texteHtml, pluriel, nettoie, monte, parseD, isoDay };
+// Signature « classique » : logo à gauche, filet bleu, coordonnées en vrai texte. Tableau simple, lisible par toutes les messageries
+function carte(formule, gras, lignes2, src) {
+  return `${formule ? texteHtml(formule) + '<br><br>' : ''}<table cellspacing="0" cellpadding="0" border="0" style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#1B1B33"><tr>${src ? `<td style="padding:0 18px 0 0;vertical-align:middle"><img src="${esc(src)}" width="88" height="88" alt="ASSDCA" style="display:block"></td>` : ''}<td style="padding:2px 0 2px ${src ? 18 : 0}px;vertical-align:middle${src ? ';border-left:2px solid #1C1C68' : ''}"><span style="font-size:17px;font-weight:bold;color:#1C1C68">${esc(gras)}</span>${lignes2.filter(Boolean).map(x => '<br>' + x).join('')}</td></tr></table>`;
+}
+function classique(s, src) {
+  const u = s.lienU && !window.GUARD.checkUrl(s.lienU, true) ? s.lienU : '', L = 'style="color:#1C1C68"', sep = ' &nbsp;|&nbsp; ';
+  return carte(s.formule, s.nom, [s.fonction ? `<span style="color:#50506B">${esc(s.fonction)}</span>` : '', (s.tels || '').split(/\s*[/|;]\s*/).filter(Boolean).map(esc).join(sep), [adresseOk(s.email || '') ? `<a href="mailto:${esc(s.email)}" ${L}>${esc(s.email)}</a>` : '', u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer" ${L}>${esc(s.lienT || 'Prendre rendez-vous')}</a>` : ''].filter(Boolean).join(sep)], src);
+}
+const plat = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+window.O = { carte, classique, plat, lignes, commun, signe, imageOk, esc, today, addDays, court, long, uid, initiales, clone, taille, adresses, adresseOk, texteHtml, pluriel, nettoie, monte, parseD, isoDay };
 })();

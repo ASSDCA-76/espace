@@ -10,3 +10,9 @@ Messages, projets et communication de l'association, au même endroit.
 
 Tant que `clientId` est vide dans `config.js`, l'application fonctionne en démonstration avec des contenus fictifs.
 Mise à jour : augmenter `VERSION` dans `js/app.js`, `version.json` et les `?v=` de `index.html`.
+
+## Version 5
+
+- Signature « classique » en vrai texte (données personnelles gardées dans la boîte de chacun, jamais dans ce dépôt).
+- Envoi différé de 10 secondes (`delaiEnvoi` dans `config.js` pour changer la durée), pièce jointe rangée dans un projet, email confié à un collègue, classement automatique, bilan des boîtes.
+- Agenda : autorisation Microsoft déléguée supplémentaire `Calendars.ReadWrite`, demandée seulement quand la personne touche « Autoriser l'agenda ».

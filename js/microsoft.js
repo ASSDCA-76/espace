@@ -7,6 +7,7 @@ const CFG = window.APP_CONFIG || {};
 const G = 'https://graph.microsoft.com/v1.0';
 const FICHIERS = ['User.Read', 'Files.ReadWrite.All'];
 const MAIL = ['Mail.ReadWrite', 'Mail.Send'];
+const AGENDA = ['Calendars.ReadWrite'];
 const PARTAGE = ['Mail.ReadWrite.Shared', 'Mail.Send.Shared'];
 const DOSSIER_SUIVI = 'Espace ASSDCA - suivi';
 const CHAMPS = 'id,subject,from,toRecipients,receivedDateTime,sentDateTime,lastModifiedDateTime,isRead,isDraft,hasAttachments,conversationId,internetMessageId,bodyPreview,categories,webLink,parentFolderId';
@@ -34,9 +35,9 @@ const M = {
     this.compte = (r && r.account) || this.app.getAllAccounts()[0] || null;
     if (!this.compte) return null;
     this.app.setActiveAccount(this.compte);
-    const me = await this.g('/me?$select=displayName,mail,userPrincipalName');
+    const me = await this.g('/me?$select=displayName,mail,userPrincipalName,jobTitle,businessPhones,mobilePhone');
     this.email = (me.mail || me.userPrincipalName || '').toLowerCase();
-    return { nom: me.displayName, email: this.email };
+    return { nom: me.displayName, email: this.email, fonction: me.jobTitle || '', tels: [...(me.businessPhones || []), me.mobilePhone].filter(Boolean).join(' / ') };
   },
   login() { return this.app.loginRedirect({ scopes: FICHIERS }); },
   logout() { return this.app.logoutRedirect({ account: this.compte }); },
@@ -48,7 +49,7 @@ const M = {
       throw { code: 'autorisation', scopes, msg: 'Microsoft 365 demande votre autorisation.' };
     }
   },
-  autoriser(partage) { return this.app.acquireTokenRedirect({ scopes: partage ? PARTAGE : MAIL, account: this.compte }); },
+  autoriser(quoi) { return this.app.acquireTokenRedirect({ scopes: quoi === 'a' ? AGENDA : quoi ? PARTAGE : MAIL, account: this.compte }); },
   async g(chemin, o = {}) {
     for (let essai = 0; ; essai++) {
       const t = await this.jeton(o.scopes || FICHIERS);
@@ -139,6 +140,31 @@ const M = {
   lisCom() { return this.lis(CFG.dossierCom + '/communication.json'); },
   ecrisCom(d, t) { return this.ecris(CFG.dossierCom + '/communication.json', d, t); },
 
+  // Dépôt d'un document dans le dossier du projet, au même endroit que Suivi des projets
+  async depose(projet, dossier, nom, blob) {
+    const d = await this.biblio(), p = `/drives/${d}/items/${projet}:/${enc('Documents/' + dossier + '/' + nom)}`;
+    if (blob.size < 4e6) { await this.g(p + ':/content?@microsoft.graph.conflictBehavior=rename', { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: blob }); return; }
+    const s = await this.g(p + ':/createUploadSession', { method: 'POST', headers: J, body: JSON.stringify({ item: { '@microsoft.graph.conflictBehavior': 'rename' } }) }), L = 327680 * 16;
+    for (let i = 0; i < blob.size; i += L) { const fin = Math.min(i + L, blob.size), r = await fetch(s.uploadUrl, { method: 'PUT', headers: { 'Content-Range': `bytes ${i}-${fin - 1}/${blob.size}` }, body: blob.slice(i, fin) }); if (!r.ok) throw { msg: 'Le dépôt du document a été interrompu.' }; }
+  },
+
+  /* Agenda de la personne connectée */
+  async agenda(de, a) {
+    const r = await this.g(`/me/calendarView?startDateTime=${de}T00:00:00&endDateTime=${a}T00:00:00&$top=100&$orderby=start/dateTime&$select=id,subject,start,end,location,isAllDay,isCancelled,webLink`, { scopes: AGENDA, headers: { Prefer: 'outlook.timezone="Europe/Paris"' } });
+    return r.value.filter(x => !x.isCancelled).map(x => ({ id: x.id, titre: x.subject || '(sans titre)', de: x.start.dateTime.slice(0, 16), a: x.end.dateTime.slice(0, 16), jour: x.isAllDay, lieu: (x.location || {}).displayName || '', lien: x.webLink || '' }));
+  },
+  rendezvous(o) { const z = 'Europe/Paris'; return this.g('/me/events', { method: 'POST', scopes: AGENDA, headers: J, body: JSON.stringify({ subject: o.titre, start: { dateTime: o.de + ':00', timeZone: z }, end: { dateTime: o.a + ':00', timeZone: z }, location: { displayName: o.lieu }, body: { contentType: 'text', content: o.note || '' }, attendees: o.invites.map(x => ({ emailAddress: { address: x }, type: 'required' })) }) }); },
+
+  // Relevé pour le bilan : dates et expéditeurs seulement, ni objet ni contenu
+  async releve(b, depuis) {
+    const hors = new Set(this.suiviDir[b.id] ? [this.suiviDir[b.id]] : []);
+    for (const n of ['deleteditems', 'junkemail', 'drafts']) { const f = await this.m(b, `/mailFolders/${n}?$select=id`, { vide: true }); if (f) hors.add(f.id); }
+    const env = ((await this.m(b, '/mailFolders/sentitems?$select=id', { vide: true })) || {}).id, moi = (b.adresse || this.email).toLowerCase(), out = [];
+    let u = `/messages?$filter=${encodeURIComponent('receivedDateTime ge ' + depuis + 'T00:00:00Z')}&$select=conversationId,receivedDateTime,from,categories,parentFolderId,internetMessageId&$orderby=receivedDateTime%20desc&$top=250`;
+    for (let i = 0; u && i < 16; i++) { const r = await this.m(b, u); for (const x of r.value) if (!hors.has(x.parentFolderId)) out.push({ conv: x.conversationId, date: x.receivedDateTime, envoye: x.parentFolderId === env || (gens([x.from || {}])[0].email === moi), cats: x.categories || [], cle: x.internetMessageId }); u = r['@odata.nextLink']; }
+    return { l: out, tronque: !!u };
+  },
+
   /* Emails */
   base: b => b.id === 'moi' ? '/me' : '/users/' + encodeURIComponent(b.adresse),
   m(b, chemin, o = {}) { return this.g(chemin.startsWith('http') ? chemin : this.base(b) + chemin, Object.assign({}, o, { scopes: b.id === 'moi' ? MAIL : PARTAGE, headers: Object.assign({ Prefer: 'IdType="ImmutableId"' }, o.headers) })); },
@@ -196,8 +222,10 @@ const M = {
     if (e.mode !== 'nouveau' && !id) {
       const action = e.mode === 'transferer' ? 'createForward' : e.mode === 'repondreTous' ? 'createReplyAll' : 'createReply';
       const d = await this.m(b, `/messages/${encodeURIComponent(e.ref)}/${action}`, { method: 'POST', headers: J, body: '{}' });
-      id = d.id;
-      const cite = d.body.content, pos = /<body[^>]*>/i.exec(cite);
+      id = e.brouillon = d.id; e.cite = d.body.content;
+    }
+    if (e.cite) {
+      const cite = e.cite, pos = /<body[^>]*>/i.exec(cite);
       corps = pos ? cite.slice(0, pos.index + pos[0].length) + e.html + '<br>' + cite.slice(pos.index + pos[0].length) : e.html + '<br>' + cite;
     }
     const msg = { subject: e.sujet, body: { contentType: 'HTML', content: corps }, toRecipients: vers(e.a), ccRecipients: vers(e.cc) };
