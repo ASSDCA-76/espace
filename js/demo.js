@@ -22,8 +22,11 @@ function graine() {
       m(6, 'moi', 'Organisation de la course', 'course@exemple.fr', -5, 'Point sur le dispositif de secours', 'Bonjour,\n\nPouvons-nous fixer un point sur le dispositif de secours ? Nous vous enverrons le plan du parcours.\n\nSportivement', { cats: ['DPS'] }),
       m(7, 'sol', 'Nadia Colin', 'nadia@exemple.fr', -6, 'Horaires de la boutique', 'Bonjour,\n\nLa boutique est-elle ouverte la semaine prochaine ?'),
       m(8, 'moi', 'Assurances du Port', 'contact@assurances.exemple.fr', -7, 'Attestation d\'assurance', 'Bonjour,\n\nIl nous manque un document pour établir votre attestation. Merci de nous l\'envoyer dès que possible.'),
-      m(9, 'moi', 'Service informatique', 'alerte@inconnu.exemple.net', -1, 'Votre compte va expirer', '', { html: '<p>Votre compte expire aujourd\'hui. Connectez-vous vite :</p><p><a href="https://connexion.inconnu.exemple.net/x">https://www.microsoft.com/compte</a></p><script>document.title="PIRATE"</script><img src="https://pistage.exemple.net/i.png" onerror="alert(1)">', apercu: 'Votre compte expire aujourd\'hui.' })
+      m(9, 'moi', 'Service informatique', 'alerte@inconnu.exemple.net', -1, 'Votre compte va expirer', '', { html: '<p>Votre compte expire aujourd\'hui. Connectez-vous vite :</p><p><a href="https://connexion.inconnu.exemple.net/x">https://www.microsoft.com/compte</a></p><script>document.title="PIRATE"</script><img src="https://pistage.exemple.net/i.png" onerror="alert(1)">', apercu: 'Votre compte expire aujourd\'hui.' }),
+      m(10, 'moi', 'Club nautique', 'club@exemple.fr', -45, 'Merci pour votre présence', 'Bonjour,\n\nMerci pour votre présence à notre journée.'),
+      m(11, 'moi', 'Département', 'contact@departement.exemple.fr', -300, 'Compte rendu de la réunion', 'Bonjour,\n\nVous trouverez ici le compte rendu.', { dossier: 'autre', parent: 'vieux' })
     ],
+    vieux: 1,
     suivi: { moi: { '<m1@exemple.fr>': { proj: 'p1', urgent: true }, '<m6@exemple.fr>': { proj: 'p2' }, '<m8@exemple.fr>': { st: 'attente', rel: T } }, com: { '<m2@exemple.fr>': { urgent: true, resp: 'claire@exemple.fr', rep: { nom: 'Claire Martin', email: 'claire@exemple.fr', le: new Date().toISOString() }, notes: [{ par: 'Claire Martin', le: h(-1), t: 'Je propose un créneau vendredi matin.' }] } }, sol: {} },
     annuaire: { personnes: P.slice(0, 3).map(([id, nom, email]) => ({ id, nom, email, acces: id === 'camille' ? 'admin' : 'membre' })) },
     projets: {
@@ -60,13 +63,14 @@ const D = {
   async ecrisCom(d, t) { return this.e('com', t, () => { this._d.com = clone(d); }); },
   // La boîte personnelle n'appartient qu'à la présidence dans la démonstration
   mienne(x, b) { return x.box === b.id && (b.id !== 'moi' || (x.qui || 'camille') === this.qui); },
-  async liste(b, dossier, o = {}) { const q = (o.cherche || '').toLowerCase(); return { items: clone(this.db().mails.filter(x => this.mienne(x, b) && x.dossier === dossier && (!q || (x.sujet + x.de.nom + x.apercu).toLowerCase().includes(q))).sort((a, c) => a.date < c.date ? 1 : -1)), suite: null }; },
+  async dossiers(b) { return b.id === 'moi' && this.qui === 'camille' ? [{ id: 'vieux', nom: 'Partenaires / 2025' }] : []; },
+  async liste(b, dossier, o = {}) { const q = (o.cherche || '').toLowerCase(); return { items: clone(this.db().mails.filter(x => this.mienne(x, b) && (dossier === 'tous' || x.dossier === dossier || (dossier === 'vieux' && x.parent === 'vieux')) && (!q || (x.sujet + x.de.nom + x.apercu).toLowerCase().includes(q))).sort((a, c) => a.date < c.date ? 1 : -1)), suite: null }; },
   x(id) { return this.db().mails.find(y => y.id === id); },
   async ouvre(b, id) { const x = this.x(id); return { html: x.html, a: x.a, cc: x.cc || [], pjs: x.pjs || [], images: {}, lien: '', texte: x.texte }; },
   async pieceJointe() { return new Blob(['Pièce jointe fictive de la démonstration.'], { type: 'text/plain' }); },
   async lu(b, id, v) { this.x(id).lu = v; this.garde(); },
   async categories(b, id, c) { this.x(id).cats = c; this.garde(); },
-  async range(b, id, dossier) { this.x(id).dossier = dossier; this.garde(); },
+  async range(b, id, dossier) { this.x(id).dossier = dossier === 'vieux' ? 'autre' : dossier; this.garde(); },
   async pose(b, e, dossier) {
     const p = P.find(x => x[0] === this.qui), d = this.db(), r = e.ref && this.x(e.ref);
     d.mails = d.mails.filter(x => x.id !== e.brouillon);

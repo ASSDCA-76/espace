@@ -9,7 +9,7 @@ const FICHIERS = ['User.Read', 'Files.ReadWrite.All'];
 const MAIL = ['Mail.ReadWrite', 'Mail.Send'];
 const PARTAGE = ['Mail.ReadWrite.Shared', 'Mail.Send.Shared'];
 const DOSSIER_SUIVI = 'Espace ASSDCA - suivi';
-const CHAMPS = 'id,subject,from,toRecipients,receivedDateTime,sentDateTime,lastModifiedDateTime,isRead,isDraft,hasAttachments,conversationId,internetMessageId,bodyPreview,categories,webLink';
+const CHAMPS = 'id,subject,from,toRecipients,receivedDateTime,sentDateTime,lastModifiedDateTime,isRead,isDraft,hasAttachments,conversationId,internetMessageId,bodyPreview,categories,webLink,parentFolderId';
 const J = { 'Content-Type': 'application/json' };
 const LIMITE_PJ = 20e6, PETITE_PJ = 3e6;
 
@@ -21,7 +21,7 @@ const gens = l => (l || []).map(r => ({ nom: (r.emailAddress || {}).name || (r.e
 const vers = l => l.map(a => ({ emailAddress: { address: a } }));
 
 const M = {
-  demo: false, app: null, compte: null, drive: null, suiviDir: {}, suiviId: {},
+  demo: false, app: null, compte: null, drive: null, suiviDir: {}, suiviId: {}, connus: {},
 
   /* Connexion */
   async init() {
@@ -35,7 +35,8 @@ const M = {
     if (!this.compte) return null;
     this.app.setActiveAccount(this.compte);
     const me = await this.g('/me?$select=displayName,mail,userPrincipalName');
-    return { nom: me.displayName, email: (me.mail || me.userPrincipalName || '').toLowerCase() };
+    this.email = (me.mail || me.userPrincipalName || '').toLowerCase();
+    return { nom: me.displayName, email: this.email };
   },
   login() { return this.app.loginRedirect({ scopes: FICHIERS }); },
   logout() { return this.app.logoutRedirect({ account: this.compte }); },
@@ -143,13 +144,33 @@ const M = {
   m(b, chemin, o = {}) { return this.g(chemin.startsWith('http') ? chemin : this.base(b) + chemin, Object.assign({}, o, { scopes: b.id === 'moi' ? MAIL : PARTAGE, headers: Object.assign({ Prefer: 'IdType="ImmutableId"' }, o.headers) })); },
   forme(b, x, dossier) {
     const f = gens([x.from || {}])[0];
-    return { id: x.id, cle: x.internetMessageId || x.id, box: b.id, dossier, de: f, a: gens(x.toRecipients), sujet: x.subject || '(sans objet)', date: dossier === 'drafts' ? x.lastModifiedDateTime : (dossier === 'sentitems' ? x.sentDateTime : x.receivedDateTime) || x.receivedDateTime, lu: x.isRead, pj: x.hasAttachments, conv: x.conversationId, apercu: x.bodyPreview || '', cats: x.categories || [], lien: x.webLink || '' };
+    if (dossier === 'tous') dossier = x.isDraft ? 'drafts' : x.parentFolderId && x.parentFolderId === (this.connus[b.id] || {}).inbox ? 'inbox' : f.email && f.email === (b.adresse || this.email || '').toLowerCase() ? 'sentitems' : 'autre';
+    else if (!['inbox', 'sentitems', 'drafts', 'archive'].includes(dossier)) dossier = 'autre';
+    return { id: x.id, parent: x.parentFolderId || '', cle: x.internetMessageId || x.id, box: b.id, dossier, de: f, a: gens(x.toRecipients), sujet: x.subject || '(sans objet)', date: dossier === 'drafts' ? x.lastModifiedDateTime : (dossier === 'sentitems' ? x.sentDateTime : x.receivedDateTime) || x.receivedDateTime, lu: x.isRead, pj: x.hasAttachments, conv: x.conversationId, apercu: x.bodyPreview || '', cats: x.categories || [], lien: x.webLink || '' };
   },
   async liste(b, dossier, o = {}) {
     let u = o.suite;
-    if (!u) u = `/mailFolders/${dossier}/messages?$top=${o.n || 50}&$select=${CHAMPS}` + (o.cherche ? '&$search=' + encodeURIComponent('"' + o.cherche.replace(/["\\]/g, ' ') + '"') : '&$orderby=' + (dossier === 'drafts' ? 'lastModifiedDateTime' : dossier === 'sentitems' ? 'sentDateTime' : 'receivedDateTime') + '%20desc');
+    if (!u) u = `${dossier === 'tous' ? '' : '/mailFolders/' + encodeURIComponent(dossier)}/messages?$top=${o.n || 50}&$select=${CHAMPS}` + (o.cherche ? '&$search=' + encodeURIComponent('"' + o.cherche.replace(/["\\]/g, ' ') + '"') : '&$orderby=' + (dossier === 'drafts' ? 'lastModifiedDateTime' : dossier === 'sentitems' ? 'sentDateTime' : 'receivedDateTime') + '%20desc');
     const r = await this.m(b, u);
-    return { items: r.value.map(x => this.forme(b, x, dossier)), suite: r['@odata.nextLink'] || null };
+    if (dossier === 'inbox' && r.value[0]) this.connus[b.id] = { inbox: r.value[0].parentFolderId };
+    // Les fiches de suivi internes ne sont jamais montrées comme des messages
+    return { items: r.value.filter(x => !this.suiviDir[b.id] || x.parentFolderId !== this.suiviDir[b.id]).map(x => this.forme(b, x, dossier)), suite: r['@odata.nextLink'] || null };
+  },
+  // Dossiers rangés dans Outlook, sous-dossiers compris
+  async dossiers(b) {
+    const S = '$top=200&$select=id,displayName,childFolderCount,totalItemCount', out = [];
+    const deja = /^(bo[iî]te de r[ée]ception|inbox|[ée]l[ée]ments envoy[ée]s|sent items|brouillons|drafts|archives?|bo[iî]te d.envoi|outbox|historique des conversations|conversation history)$/i;
+    const lis = async (u, avant, n) => {
+      const r = await this.m(b, u);
+      for (const f of r.value) {
+        if (f.displayName === DOSSIER_SUIVI) continue;
+        const connu = !n && deja.test(f.displayName), nom = connu ? '' : avant + f.displayName;
+        if (nom && f.totalItemCount) out.push({ id: f.id, nom });
+        if (f.childFolderCount && n < 4) await lis(`/mailFolders/${encodeURIComponent(f.id)}/childFolders?${S}`, nom ? nom + ' / ' : '', n + 1);
+      }
+    };
+    await lis('/mailFolders?' + S, '', 0);
+    return out.sort((x, y) => x.nom.localeCompare(y.nom, 'fr'));
   },
   async ouvre(b, id) {
     const x = await this.m(b, `/messages/${encodeURIComponent(id)}?$select=body,toRecipients,ccRecipients,replyTo,subject,from,internetMessageId,webLink,isDraft`);
