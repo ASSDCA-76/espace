@@ -31,7 +31,9 @@ const M = {
       cache: { cacheLocation: 'sessionStorage' }
     });
     await this.app.initialize();
-    const r = await this.app.handleRedirectPromise();
+    let r = null;
+    // Autorisation refusée ou annulée chez Microsoft : l'Espace s'ouvre quand même avec ce qui est déjà permis
+    try { r = await this.app.handleRedirectPromise(); } catch (e) { console.warn(e && (e.errorCode || e.message)); if (!this.app.getAllAccounts().length) throw { msg: 'La connexion à Microsoft 365 n\'a pas abouti. Réessayez.' }; }
     this.compte = (r && r.account) || this.app.getAllAccounts()[0] || null;
     if (!this.compte) return null;
     this.app.setActiveAccount(this.compte);

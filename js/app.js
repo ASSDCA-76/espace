@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const { esc, today, addDays, court, long, uid, initiales, clone, taille, adresses, adresseOk, texteHtml, pluriel, nettoie, monte, lignes, commun, signe, imageOk, carte, classique, plat } = window.O;
-const CFG = window.APP_CONFIG || {}, DEMO = !CFG.clientId, K = DEMO ? window.DEMO : window.MICROSOFT, VERSION = 5;
+const CFG = window.APP_CONFIG || {}, DEMO = !CFG.clientId, K = DEMO ? window.DEMO : window.MICROSOFT, VERSION = 6;
 const $ = s => document.querySelector(s);
 
 /* ---------- Référentiels ---------- */
@@ -114,7 +114,7 @@ const barreDemo = () => DEMO ? `<div class="demo"><b>Démonstration, contenus fi
 async function litDemandes() { try { S.demandes = await K.demandes(); } catch (e) { S.demandes = []; } rend(); }
 
 /* ---------- Messages ---------- */
-async function litAgenda() { try { S.rdv = await K.agenda(today(), addDays(today(), 8)); S.etatA = 'ok'; } catch (e) { S.rdv = []; S.etatA = e.code === 'autorisation' ? 'autoriser' : e.code === 403 || e.code === 401 ? 'autoriser' : 'panne'; } rend(); }
+async function litAgenda() { try { S.rdv = await K.agenda(today(), addDays(today(), 8)); S.etatA = 'ok'; } catch (e) { S.rdv = []; S.etatA = e.code === 'autorisation' || e.code === 403 || e.code === 401 ? 'autoriser' : 'panne'; } rend(); }
 const heure = r => r.jour ? 'Journée' : r.de.slice(11, 16).replace(':', ' h ');
 async function litTout() {
   S.charge = true;
@@ -597,7 +597,7 @@ async function approuver(p, idDem) {
   dit(msg);
 }
 const A = {
-  login: () => K.login(), recharge: () => location.reload(), autoriser: v => K.autoriser(!!v), va: v => va(v),
+  login: () => K.login(), recharge: () => location.reload(), autoriser: v => K.autoriser(v), va: v => va(v),
   logout: async () => { if (DEMO || await demandeOui('Se déconnecter ?', 'Vous devrez vous reconnecter avec Microsoft 365.', 'Se déconnecter')) K.logout(); },
   qui: v => { K.qui = v; Object.assign(S, { pers: null, acces: null, sel: null, op: false, listes: {}, suivi: {}, etat: {}, suites: {}, corps: {}, sigEnCours: false, bilan: null, bilanL: false, rdv: null, etatA: '', proj: null, com: null, comMoi: null, demandes: [], box: 'toutes', filtre: 'tout', dossiers: {}, trouve: null, cherche: '', cat: '' }); peints = {}; $('#app').innerHTML = ''; history.replaceState(null, '', location.pathname); demarre(); },
   actualise: async () => { if (S.charge) return; S.charge = true; rend(); await litTout(); if (admin()) await litDemandes(); const [bf, dd] = cible(); if (dd !== 'inbox') await litDossier(dd, bf); dit('À jour.'); },
