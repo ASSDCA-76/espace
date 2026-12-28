@@ -4,7 +4,7 @@ window.APP_CONFIG = {
   // Annuaire Microsoft 365 de l'ASSDCA (Entra ID > Vue d'ensemble)
   tenantId: "f5b9fb83-9922-4855-92a2-fda22aeeb876",
   // Inscription d'application « Espace ASSDCA » (Entra ID > Inscriptions d'applications), distincte des autres applications
-  clientId: "",
+  clientId: "f747388f-cced-4925-bf99-811e2e030b56",
   // Bibliothèque SharePoint commune et dossiers utilisés
   site: "assdca76200.sharepoint.com:/sites/intradoc",
   bibliotheque: "/sites/intradoc/Documents partages",
