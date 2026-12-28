@@ -42,6 +42,7 @@ function graine() {
     v: { acces: 1, modeles: 0, com: 1, p1: 1, p2: 1, p3: 1 }
   };
 }
+const BUREAU = () => ({ version: 1, historique: [], reunions: [{ id: 'u1', titre: 'Bureau de janvier', inst: 'Bureau', date: j(6), heure: '18:30', lieu: 'Siège', gens: 'Camille Roy, Claire Martin, Hugo Bernard', statut: 'prep', points: [['q1', 'Convention du local'], ['q2', 'Équipes pour la course nature'], ['q3', 'Questions diverses']].map(([id, t]) => ({ id, t, notes: '', fait: false })) }], decisions: [{ id: 'e1', texte: 'Le bureau se réunit le premier lundi de chaque mois.', date: j(-40), inst: 'Bureau', sujet: 'Organisation' }, { id: 'e2', texte: 'La boutique ouvre un samedi sur deux en hiver.', date: j(-70), inst: 'Conseil d\'administration', sujet: 'Boutique' }], echeances: [{ id: 'g1', titre: 'Assurance des locaux', type: 'Assurance', date: j(12), rappel: '60', resp: 'camille@exemple.fr', lien: '', note: '' }, { id: 'g2', titre: 'Convention avec la mairie', type: 'Convention', date: j(48), rappel: '60', resp: '', lien: '', note: '' }, { id: 'g3', titre: 'Contrôle du véhicule', type: 'Véhicule et matériel', date: j(200), rappel: '30', resp: '', lien: '', note: '' }] });
 const D = {
   demo: true, qui: 'camille',
   db() { if (this._d) return this._d; try { this._d = JSON.parse(localStorage.getItem(CLE)); } catch (e) { /* stockage indisponible */ } return this._d || (this._d = graine()); },
@@ -58,6 +59,14 @@ const D = {
   async ecrisModeles(d, t) { return this.e('modeles', t, () => { this._d.modeles = clone(d); }); },
   async demande(u) { const d = this.db(); if (!d.demandes.some(x => x.email === u.email)) d.demandes.push({ id: uid(), nom: u.nom, email: u.email, le: new Date().toISOString() }); this.garde(); return true; },
   async demandes() { return clone(this.db().demandes); },
+  async lisBureau() { const d = this.db(); d.v.bureau = d.v.bureau || 1; d.bureau = d.bureau || BUREAU(); return this.l('bureau', d.bureau); },
+  async ecrisBureau(d, t) { return this.e('bureau', t, () => { this._d.bureau = clone(d); }); },
+  async partageBureau() {},
+  async documents(q) { const s = q.toLowerCase(); return [['Convention local 2026.docx', 'Ressourcerie / Conventions', -4], ['Ordre du jour assemblée.docx', 'Direction / Assemblée générale', -9], ['Plan du parcours.pdf', 'Course nature / Documents', -12], ['Attestation assurance 2026.pdf', 'Direction / Assurances', -80]].filter(x => (x[0] + x[1]).toLowerCase().includes(s)).map(x => ({ nom: x[0], ou: x[1], date: h(x[2]), lien: 'https://www.office.com/' })); },
+  ch() { const d = this.db(); return d.chats || (d.chats = [{ id: 'k1', type: 'oneOnOne', sujet: '', m: ['camille', 'claire'], l: [{ q: 'claire', d: h(-1), t: 'Bonjour Camille, tu as vu la demande du journal ?' }, { q: 'camille', d: T + 'T08:10:00Z', t: 'Oui, je peux vendredi matin.' }, { q: 'claire', d: T + 'T08:14:00Z', t: 'Parfait, je leur réponds.' }] }, { id: 'k2', type: 'group', sujet: 'Course nature', m: ['camille', 'hugo', 'claire'], l: [{ q: 'hugo', d: h(-2), t: 'Le plan radio sera prêt en janvier.' }] }]); },
+  async chats() { return clone(this.ch()).filter(x => x.m.includes(this.qui)).map(x => ({ id: x.id, type: x.type, sujet: x.sujet, membres: x.m.map(i => { const p = P.find(y => y[0] === i); return { nom: p[1], email: p[2], id: i }; }), dernier: { date: x.l[x.l.length - 1].d } })); },
+  async chatMessages(id) { return this.ch().find(x => x.id === id).l.map((y, i) => ({ id: String(i), date: y.d, de: P.find(p => p[0] === y.q)[1], moi: y.q === this.qui, texte: y.t })).reverse(); },
+  async chatEnvoie(id, t) { this.ch().find(x => x.id === id).l.push({ q: this.qui, d: new Date().toISOString(), t }); this.garde(); },
   async oublieDemande(id) { this.db().demandes = this._d.demandes.filter(x => x.id !== id); this.garde(); },
   async ouvreDossier() {}, async fermeDossier() {},
   async lisProjets() { const d = this.db(); return { annuaire: clone(d.annuaire), projets: Object.keys(d.projets).map(k => ({ key: k, data: clone(d.projets[k]), etag: String(d.v[k]) })) }; },
@@ -72,7 +81,7 @@ const D = {
   // La boîte personnelle n'appartient qu'à la présidence dans la démonstration
   mienne(x, b) { return x.box === b.id && (b.id !== 'moi' || (x.qui || 'camille') === this.qui); },
   async dossiers(b) { return b.id === 'moi' && this.qui === 'camille' ? [{ id: 'vieux', nom: 'Partenaires / 2025' }] : []; },
-  async liste(b, dossier, o = {}) { const q = (o.cherche || '').toLowerCase(); return { items: clone(this.db().mails.filter(x => this.mienne(x, b) && (dossier === 'tous' || x.dossier === dossier || (dossier === 'vieux' && x.parent === 'vieux')) && (!q || (x.sujet + x.de.nom + x.apercu).toLowerCase().includes(q))).sort((a, c) => a.date < c.date ? 1 : -1)), suite: null }; },
+  async liste(b, dossier, o = {}) { const pq = /^participants:(.+)$/i.exec(o.cherche || ''), q = pq ? '' : (o.cherche || '').toLowerCase(); return { items: clone(this.db().mails.filter(x => this.mienne(x, b) && (dossier === 'tous' || x.dossier === dossier || (dossier === 'vieux' && x.parent === 'vieux')) && (!pq || x.de.email === pq[1] || x.a.some(y => y.email === pq[1])) && (!q || (x.sujet + x.de.nom + x.apercu).toLowerCase().includes(q))).sort((a, c) => a.date < c.date ? 1 : -1)), suite: null }; },
   x(id) { return this.db().mails.find(y => y.id === id); },
   async ouvre(b, id) { const x = this.x(id); return { html: x.html, a: x.a, cc: x.cc || [], pjs: x.pjs || [], images: x.images || {}, lien: '', texte: x.texte }; },
   async pieceJointe() { return new Blob(['Pièce jointe fictive de la démonstration.'], { type: 'text/plain' }); },

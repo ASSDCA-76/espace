@@ -16,3 +16,10 @@ Mise à jour : augmenter `VERSION` dans `js/app.js`, `version.json` et les `?v=`
 - Signature « classique » en vrai texte (données personnelles gardées dans la boîte de chacun, jamais dans ce dépôt).
 - Envoi différé de 10 secondes (`delaiEnvoi` dans `config.js` pour changer la durée), pièce jointe rangée dans un projet, email confié à un collègue, classement automatique, bilan des boîtes.
 - Agenda : autorisation Microsoft déléguée supplémentaire `Calendars.ReadWrite`, demandée seulement quand la personne touche « Autoriser l'agenda ».
+
+## Version 8
+
+- `js/bureau.js` : recherche unique, qui attend quoi, notes, réunions, décisions, échéances, fil par personne avec Teams.
+- Réunions, décisions et échéances : `reunions.json` dans « Application Espace », partagé seulement avec les personnes à qui un administrateur ouvre cet écran.
+- Notes et attentes personnelles : dans la boîte de chacun, jamais dans SharePoint.
+- Teams : autorisations déléguées `Chat.Read` et `ChatMessage.Send`, demandées seulement quand la personne touche « Autoriser Teams ».

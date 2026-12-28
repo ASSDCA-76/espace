@@ -8,6 +8,7 @@ const G = 'https://graph.microsoft.com/v1.0';
 const FICHIERS = ['User.Read', 'Files.ReadWrite.All'];
 const MAIL = ['Mail.ReadWrite', 'Mail.Send'];
 const AGENDA = ['Calendars.ReadWrite'];
+const TEAMS = ['Chat.Read', 'ChatMessage.Send'];
 const PARTAGE = ['Mail.ReadWrite.Shared', 'Mail.Send.Shared'];
 const DOSSIER_SUIVI = 'Espace ASSDCA - suivi';
 const CHAMPS = 'id,subject,from,toRecipients,receivedDateTime,sentDateTime,lastModifiedDateTime,isRead,isDraft,hasAttachments,conversationId,internetMessageId,bodyPreview,categories,webLink,parentFolderId';
@@ -51,7 +52,7 @@ const M = {
       throw { code: 'autorisation', scopes, msg: 'Microsoft 365 demande votre autorisation.', detail: ((/AADSTS\d+/.exec((e && (e.errorMessage || e.message)) || '') || [])[0]) || (e && (e.errorCode || e.name)) || '' };
     }
   },
-  autoriser(quoi) { return this.app.acquireTokenRedirect({ scopes: quoi === 'a' ? AGENDA : quoi ? PARTAGE : MAIL, account: this.compte }); },
+  autoriser(quoi) { return this.app.acquireTokenRedirect({ scopes: quoi === 'a' ? AGENDA : quoi === 't' ? TEAMS : quoi ? PARTAGE : MAIL, account: this.compte }); },
   async g(chemin, o = {}) {
     for (let essai = 0; ; essai++) {
       const t = await this.jeton(o.scopes || FICHIERS);
@@ -98,6 +99,14 @@ const M = {
   ecrisAcces(d, t) { return this.ecris(this.E('acces.json'), d, t); },
   lisModeles() { return this.lis(this.E('modeles.json')); },
   ecrisModeles(d, t) { return this.ecris(this.E('modeles.json'), d, t); },
+  lisBureau() { return this.lis(this.E('reunions.json')); },
+  ecrisBureau(d, t) { return this.ecris(this.E('reunions.json'), d, t); },
+  // Réunions, décisions et échéances : fichier partagé seulement avec les personnes à qui l'écran est ouvert
+  async partageBureau(email, ouvert) {
+    const d = await this.biblio(), f = `/drives/${d}/root:/${enc(this.E('reunions.json'))}:`;
+    if (ouvert) return this.g(f + '/invite', { method: 'POST', headers: J, body: JSON.stringify({ recipients: [{ email }], roles: ['write'], requireSignIn: true, sendInvitation: false }) });
+    return this.retirePartage('reunions.json', email);
+  },
   async demande(u) {
     const n = 'Demandes/' + u.email.replace(/[^a-z0-9@._-]/gi, '_') + '.json';
     try { await this.ecris(this.E(n), { nom: u.nom, email: u.email, le: new Date().toISOString() }, null); return true; }
@@ -117,8 +126,11 @@ const M = {
     await inv(this.E('acces.json'), 'read'); await inv(this.E('modeles.json'), 'write');
   },
   async fermeDossier(email) {
+    for (const n of ['acces.json', 'modeles.json', 'reunions.json']) await this.retirePartage(n, email);
+  },
+  async retirePartage(n, email) {
     const d = await this.biblio();
-    for (const n of ['acces.json', 'modeles.json']) {
+    {
       const ps = (await this.g(`/drives/${d}/root:/${enc(this.E(n))}:/permissions`, { vide: true }) || { value: [] }).value;
       for (const p of ps) { const u = ((p.grantedToV2 || {}).user || (p.grantedToV2 || {}).siteUser || {}); if (!p.inheritedFrom && (u.email || '').toLowerCase() === email && !(p.roles || []).includes('owner')) await this.g(`/drives/${d}/root:/${enc(this.E(n))}:/permissions/${p.id}`, { method: 'DELETE' }); }
     }
@@ -149,6 +161,26 @@ const M = {
     const s = await this.g(p + ':/createUploadSession', { method: 'POST', headers: J, body: JSON.stringify({ item: { '@microsoft.graph.conflictBehavior': 'rename' } }) }), L = 327680 * 16;
     for (let i = 0; i < blob.size; i += L) { const fin = Math.min(i + L, blob.size), r = await fetch(s.uploadUrl, { method: 'PUT', headers: { 'Content-Range': `bytes ${i}-${fin - 1}/${blob.size}` }, body: blob.slice(i, fin) }); if (!r.ok) throw { msg: 'Le dépôt du document a été interrompu.' }; }
   },
+
+  // Documents de tous les SharePoint et du OneDrive que la personne a le droit d'ouvrir
+  async documents(q) {
+    const r = await this.g('/search/query', { method: 'POST', headers: J, body: JSON.stringify({ requests: [{ entityTypes: ['driveItem'], query: { queryString: q.replace(/["\\:()]/g, ' ') }, from: 0, size: 25 }] }) });
+    return (((((r.value || [])[0] || {}).hitsContainers || [])[0] || {}).hits || []).map(h => h.resource || {}).filter(x => x.webUrl && !/\.json$/i.test(x.name || '')).slice(0, 20).map(x => { let ou = ''; try { const p = decodeURIComponent(new URL(x.webUrl).pathname).split('/').filter(Boolean); ou = p.slice(p[0] === 'sites' ? 1 : 0, -1).slice(0, 1).concat(p.slice(-3, -1)).filter((y, i, l) => l.indexOf(y) === i).join(' / '); } catch (e) { /* sans emplacement */ } return { nom: x.name, lien: x.webUrl, date: x.lastModifiedDateTime || '', ou: ou || 'SharePoint' }; });
+  },
+
+  /* Teams */
+  async chats() {
+    const r = await this.g('/me/chats?$expand=members,lastMessagePreview&$top=50&$orderby=lastMessagePreview/createdDateTime%20desc', { scopes: TEAMS });
+    return r.value.map(x => ({ id: x.id, type: x.chatType, sujet: x.topic || '', membres: (x.members || []).map(m => ({ nom: m.displayName || m.email || '', email: (m.email || '').toLowerCase(), id: m.userId })), dernier: x.lastMessagePreview ? { date: x.lastMessagePreview.createdDateTime } : null }));
+  },
+  async chatMessages(id) {
+    const r = await this.g(`/chats/${encodeURIComponent(id)}/messages?$top=50`, { scopes: TEAMS });
+    // Le contenu est réduit à du texte : rien de ce qui vient de Teams n'est exécuté
+    const texte = b => { if (b.contentType !== 'html') return b.content || ''; const d = new DOMParser().parseFromString((b.content || '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|li)>/gi, '\n$&'), 'text/html'); d.querySelectorAll('script,style').forEach(n => n.remove()); d.querySelectorAll('emoji,img').forEach(n => n.replaceWith(n.getAttribute('alt') || '[image]')); d.querySelectorAll('attachment').forEach(n => n.replaceWith('')); return d.body.textContent.replace(/\n{3,}/g, '\n\n').trim(); };
+    return r.value.filter(x => x.messageType === 'message' && !x.deletedDateTime).map(x => { const u = (x.from || {}).user || {}, pj = (x.attachments || []).filter(a => a.name).map(a => '[' + a.name + ']').join(' '); return { id: x.id, date: x.createdDateTime, de: u.displayName || 'Teams', moi: !!u.id && u.id === this.compteId(), texte: [texte(x.body || {}), pj].filter(Boolean).join('\n') || '[contenu à voir dans Teams]' }; });
+  },
+  compteId() { return (this.compte && (this.compte.localAccountId || (this.compte.idTokenClaims || {}).oid)) || ''; },
+  chatEnvoie(id, t) { return this.g(`/chats/${encodeURIComponent(id)}/messages`, { method: 'POST', scopes: TEAMS, headers: J, body: JSON.stringify({ body: { contentType: 'text', content: t } }) }); },
 
   /* Agenda de la personne connectée */
   async agenda(de, a) {

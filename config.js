@@ -12,6 +12,7 @@ window.APP_CONFIG = {
   dossierProjets: "Direction Générale ASSDCA/Instances/Conseil d'administration/Projets ASSDCA",
   dossierCom: "Direction communication/Application communication",
   suiviUrl: "https://assdca-76.github.io/suivi-projets/",
+  zeusUrl: "https://zeus.assdca.fr/",
   comUrl: "https://assdca-76.github.io/communication/",
   // Administrateurs de secours : toujours administrateurs
   admins: ["morgan.jovelin@assdca.fr"]
