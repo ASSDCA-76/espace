@@ -1,8 +1,8 @@
 /* Espace ASSDCA : messages, projets, communication, modèles et accès */
 (function () {
 'use strict';
-const { esc, today, addDays, court, long, uid, initiales, clone, taille, adresses, adresseOk, texteHtml, pluriel, nettoie, monte } = window.O;
-const CFG = window.APP_CONFIG || {}, DEMO = !CFG.clientId, K = DEMO ? window.DEMO : window.MICROSOFT, VERSION = 3;
+const { esc, today, addDays, court, long, uid, initiales, clone, taille, adresses, adresseOk, texteHtml, pluriel, nettoie, monte, lignes, commun, signe, imageOk } = window.O;
+const CFG = window.APP_CONFIG || {}, DEMO = !CFG.clientId, K = DEMO ? window.DEMO : window.MICROSOFT, VERSION = 4;
 const $ = s => document.querySelector(s);
 
 /* ---------- Référentiels ---------- */
@@ -27,6 +27,27 @@ const boites = () => [MOI, ...S.acces.boites.filter(b => admin() || (S.pers.boit
 const boite = id => boites().find(b => b.id === id);
 const nomDe = email => { const p = S.acces.personnes.find(x => x.email === email); return p ? p.nom : email; };
 const signatures = () => (S.acces.signatures && S.acces.signatures.length ? S.acces.signatures : SIGN);
+// Signature personnelle : rangée dans la boîte de la personne, jamais dans SharePoint ni dans le code
+const maSig = () => { const s = (S.suivi.moi || {}).signature; return s && (s.avant || s.img || s.apres || s.lienT) ? s : null; };
+const sigDe = box => box === 'moi' ? (maSig() ? 'moi' : 'assdca') : (boite(box) || {}).signature || 'assdca';
+async function chercheSig() {
+  const vues = [];
+  for (const m of tous('sentitems').filter(x => x.box === 'moi').slice(0, 30)) {
+    let l; try { const c = await K.ouvre(MOI, m.id); l = lignes(c.html, c.images); } catch (e) { continue; }
+    if (!l.some(x => x.i && imageOk(x.i))) continue;
+    for (const v of vues) { const s = commun(l, v); if (s) return s; }
+    vues.push(l);
+  }
+  return null;
+}
+const gardeSig = s => K.ecrisSuivi(MOI, 'signature', f => { Object.assign(f, { avant: '', img: '', w: 0, apres: '', lienT: '', lienU: '' }, s, { cherche: today() }); }).then(f => { S.suivi.moi = S.suivi.moi || {}; S.suivi.moi.signature = f; });
+// Au premier lancement, la signature Outlook est reprise toute seule
+async function sigAuto() {
+  if (S.etat.moi !== 'ok' || S.sigEnCours || (S.suivi.moi || {}).signature || !tous('sentitems').some(m => m.box === 'moi')) return;
+  S.sigEnCours = true;
+  try { const s = await chercheSig(); await gardeSig(s || {}); if (s) dit('Votre signature Outlook a été reprise.', { fait: () => va('modeles'), nom: 'Voir' }); } catch (e) { /* on réessaiera au prochain lancement */ }
+  S.sigEnCours = false; rend();
+}
 const modeles = () => (S.modeles && S.modeles.liste) || MODELES;
 const erreur = e => { if (e && e.code !== 'autorisation') console.warn(e && (e.code || e.message), e && e.detail || ''); return (e && e.msg) || 'Une erreur est survenue. Réessayez.'; };
 
@@ -87,7 +108,7 @@ async function litDemandes() { try { S.demandes = await K.demandes(); } catch (e
 async function litTout() {
   S.charge = true;
   await Promise.all([...boites().map(b => litBoite(b)), S.pers.projets ? litProjets() : 0, S.pers.com ? litCom() : 0]);
-  S.charge = false; S.maj = new Date(); rend();
+  S.charge = false; S.maj = new Date(); rend(); sigAuto();
 }
 async function litBoite(b) {
   try {
@@ -307,7 +328,8 @@ function vCom() {
 
 function vModeles() {
   return `<header class="tete"><div><h1>Modèles de réponse</h1><p class="mut">{nom} devient le nom du destinataire. {moi} devient votre nom.</p></div><button type="button" class="b1" data-a="modele" data-v="-1">${ic('plus', 18)}Nouveau modèle</button></header><div class="grille">${modeles().map((m, i) => `<button type="button" class="card pc" data-a="modele" data-v="${i}"><b class="tt">${esc(m.nom)}</b><span class="mut pre">${esc(m.texte)}</span></button>`).join('')}</div>
-  <h2 class="esp">Signatures</h2><div class="grille">${signatures().map(s => `<${admin() ? `button type="button" data-a="signature" data-v="${esc(s.id)}"` : 'div'} class="card pc"><b class="tt">${esc(s.nom)}</b><span class="mut pre">${esc(s.texte)}</span></${admin() ? 'button' : 'div'}>`).join('')}</div>`;
+  <h2 class="esp">Ma signature</h2><section class="card pad">${maSig() ? `<div class="apercu">${signe(maSig())}</div><p class="mut">Ajoutée à tous les emails envoyés depuis votre boîte. Vous seul y avez accès.</p>` : `<p class="mut">${S.sigEnCours ? 'Recherche de votre signature dans vos emails envoyés…' : 'Aucune signature personnelle. La signature « ASSDCA » est utilisée.'}</p>`}<div class="wrap"><button type="button" class="b1" data-a="maSig">${maSig() ? 'Modifier' : 'Créer'}</button><button type="button" class="b2" data-a="sigOutlook">Reprendre celle d'Outlook</button></div></section>
+  <h2 class="esp">Signatures de l'association</h2><div class="grille">${signatures().map(s => `<${admin() ? `button type="button" data-a="signature" data-v="${esc(s.id)}"` : 'div'} class="card pc"><b class="tt">${esc(s.nom)}</b><span class="mut pre">${esc(s.texte)}</span></${admin() ? 'button' : 'div'}>`).join('')}</div>`;
 }
 
 function vAcces() {
@@ -352,7 +374,7 @@ function redaction(o) {
   ${fixe ? `<p class="mut">Envoyé depuis ${esc((boite(box0) || {}).nom)}</p>` : champ('eb', 'Envoyer depuis', box0, { o: bs.map(b => [b.id, b.nom + (b.adresse ? ' (' + b.adresse + ')' : '')]) })}
   ${champ('ea', 'À', o.a || '', { ph: 'nom@exemple.fr ; autre@exemple.fr', liste: 'connus', max: 4000 })}${champ('ec', 'Copie (facultatif)', o.cc || '', { liste: 'connus', max: 4000 })}${champ('es', 'Objet', o.sujet || '', { max: 250 })}
   ${champ('em', 'Partir d\'un modèle', '', { o: [['', 'Aucun'], ...modeles().map((m, i) => [String(i), m.nom])] })}${champ('et', 'Message', o.texte || '', { t: 'texte', n: 9, max: 100000 })}
-  ${champ('eg', 'Signature', o.brouillon ? '' : (boite(box0) || {}).signature || 'assdca', { o: [['', 'Aucune'], ...signatures().map(s => [s.id, s.nom])] })}
+  ${champ('eg', 'Signature', o.brouillon && /^(de|from)\s*:/im.test(o.texte || '') ? '' : sigDe(box0), { o: [['', 'Aucune'], ...(maSig() ? [['moi', 'Ma signature']] : []), ...signatures().map(s => [s.id, s.nom])] })}<div class="apercu" id="ep"></div>
   <label for="ef">Pièces jointes, 20 Mo au plus par fichier</label><input id="ef" type="file" multiple><div class="wrap" id="el"></div>${fixe && e.mode !== 'nouveau' ? '<p class="mut">Le message d\'origine est ajouté sous votre texte.</p>' : ''}
   <div class="wrap fin"><button type="submit" class="b1">Envoyer</button><button type="button" class="b2" id="eq">Garder en brouillon</button><button type="button" class="b2" data-x>Fermer</button></div>`, {
     large: 1, ecrit: 1,
@@ -370,15 +392,20 @@ function redaction(o) {
     }
   });
   const t0 = val(d, 'et');
-  const lire = () => { const b = boite(fixe ? box0 : val(d, 'eb')), s = signatures().find(x => x.id === val(d, 'eg')), corps = d.querySelector('#et').value.replace(/\s+$/, ''), sg = s ? s.texte.replace(/\{moi\}/g, S.moi.nom) : ''; return { b, a: adresses(val(d, 'ea')), cc: adresses(val(d, 'ec')), sujet: val(d, 'es'), texte: corps, html: `<div style="font-family:'Open Sans',Arial,sans-serif;font-size:11pt">${texteHtml(corps)}${sg ? '<br><br><span style="color:#1C1C68">' + texteHtml(sg) + '</span>' : ''}</div>` }; };
+  const cid = 'signature-' + uid() + '@assdca', sigHtml = src => { const v = val(d, 'eg'), s = signatures().find(x => x.id === v); return v === 'moi' ? signe(maSig(), src) : s ? '<span style="color:#1C1C68">' + texteHtml(s.texte.replace(/\{moi\}/g, S.moi.nom)) + '</span>' : ''; };
+  const apercu = () => { d.querySelector('#ep').innerHTML = sigHtml(); };
+  apercu(); d.querySelector('#eg').onchange = apercu;
+  // Un brouillon est gardé sans signature : elle est ajoutée à l'envoi, une seule fois
+  const lire = brouillon => { const b = boite(fixe ? box0 : val(d, 'eb')), corps = d.querySelector('#et').value.replace(/\s+$/, ''), sg = brouillon ? '' : sigHtml('cid:' + cid), moi = !brouillon && val(d, 'eg') === 'moi' && imageOk(maSig().img); return { image: moi ? { cid, data: maSig().img } : null, b, a: adresses(val(d, 'ea')), cc: adresses(val(d, 'ec')), sujet: val(d, 'es'), texte: corps, html: `<div style="font-family:'Open Sans',Arial,sans-serif;font-size:11pt">${texteHtml(corps)}${sg ? '<br><br>' + sg : ''}</div>` }; };
   const modifie = () => val(d, 'et') !== t0 || e.fichiers.length || (!fixe && (val(d, 'ea') || val(d, 'es')));
   const libere = () => { if (o.ref && e.mode.startsWith('repondre') && o.ref.box !== 'moi') suit(o.ref, f => { if (f.rep && f.rep.email === S.moi.email) delete f.rep; }).then(rend).catch(() => {}); };
-  const garderB = async () => { const x = lire(); if (x.a.concat(x.cc).some(a => !adresseOk(a))) return err(d, 'Corrigez les adresses avant de garder le brouillon.'); await K.brouillon(x.b, Object.assign(e, x)); libere(); d.close(); dit('Gardé dans « Brouillons »' + (x.b.id === 'moi' ? '.' : ', visible par l\'équipe de la boîte.')); await litDossier('drafts'); };
+  const garderB = async () => { const x = lire(true); if (x.a.concat(x.cc).some(a => !adresseOk(a))) return err(d, 'Corrigez les adresses avant de garder le brouillon.'); await K.brouillon(x.b, Object.assign(e, x)); libere(); d.close(); dit('Gardé dans « Brouillons »' + (x.b.id === 'moi' ? '.' : ', visible par l\'équipe de la boîte.')); await litDossier('drafts'); };
   d._garder = garderB;
   d.querySelector('#eq').onclick = async ev => { ev.target.disabled = true; try { await garderB(); } catch (x) { err(d, erreur(x)); } ev.target.disabled = false; rend(); };
-  const prenom = t => t.replace(/ ?\{nom\}/g, nomA ? ' ' + nomA : '').replace(/\{moi\}/g, S.moi.nom);
+  const FORMULE = /\n+\s*(bien )?(cordialement|à vous),?\s*$/i;
+  const prenom = t => (val(d, 'eg') === 'moi' && /cordialement|bien à vous|salutations/i.test(maSig().avant) ? t.replace(FORMULE, '') : t).replace(/ ?\{nom\}/g, nomA ? ' ' + nomA : '').replace(/\{moi\}/g, S.moi.nom);
   d.querySelector('#em').onchange = async ev => { const m = modeles()[ev.target.value]; if (!m) return; const z = d.querySelector('#et'); if (z.value.trim() && z.value !== d._mod && !await demandeOui('Remplacer votre texte ?', 'Le modèle prendra la place de ce que vous avez écrit.', 'Remplacer')) { ev.target.value = ''; return; } z.value = d._mod = prenom(m.texte); };
-  if (!fixe) d.querySelector('#eb').onchange = ev => { d.querySelector('#eg').value = (boite(ev.target.value) || {}).signature || ''; };
+  if (!fixe) d.querySelector('#eb').onchange = ev => { d.querySelector('#eg').value = sigDe(ev.target.value); apercu(); };
   const fich = () => { d.querySelector('#el').innerHTML = e.fichiers.map((f, i) => `<button type="button" class="chip" data-i="${i}" aria-label="Retirer ${esc(f.name)}">${esc(f.name)}, ${taille(f.size)} : retirer</button>`).join(''); };
   d.querySelector('#ef').onchange = ev => { const g = [...ev.target.files].filter(f => f.size > 20e6); e.fichiers.push(...[...ev.target.files].filter(f => f.size <= 20e6)); ev.target.value = ''; fich(); if (g.length) err(d, `« ${g[0].name} » dépasse 20 Mo. Déposez-le dans SharePoint et envoyez le lien.`); };
   d.querySelector('#el').onclick = ev => { const b = ev.target.closest('[data-i]'); if (b) { e.fichiers.splice(+b.dataset.i, 1); fich(); } };
@@ -468,7 +495,7 @@ async function approuver(p, idDem) {
 const A = {
   login: () => K.login(), recharge: () => location.reload(), autoriser: v => K.autoriser(!!v), va: v => va(v),
   logout: async () => { if (DEMO || await demandeOui('Se déconnecter ?', 'Vous devrez vous reconnecter avec Microsoft 365.', 'Se déconnecter')) K.logout(); },
-  qui: v => { K.qui = v; Object.assign(S, { pers: null, acces: null, sel: null, op: false, listes: {}, suivi: {}, etat: {}, suites: {}, corps: {}, proj: null, com: null, comMoi: null, demandes: [], box: 'toutes', filtre: 'tout', dossiers: {}, trouve: null, cherche: '', cat: '' }); peints = {}; $('#app').innerHTML = ''; history.replaceState(null, '', location.pathname); demarre(); },
+  qui: v => { K.qui = v; Object.assign(S, { pers: null, acces: null, sel: null, op: false, listes: {}, suivi: {}, etat: {}, suites: {}, corps: {}, sigEnCours: false, proj: null, com: null, comMoi: null, demandes: [], box: 'toutes', filtre: 'tout', dossiers: {}, trouve: null, cherche: '', cat: '' }); peints = {}; $('#app').innerHTML = ''; history.replaceState(null, '', location.pathname); demarre(); },
   actualise: async () => { if (S.charge) return; S.charge = true; rend(); await litTout(); if (admin()) await litDemandes(); const [bf, dd] = cible(); if (dd !== 'inbox') await litDossier(dd, bf); dit('À jour.'); },
   onglet: v => { S.onglet = v; rend(); }, box: v => { S.box = v; if (S.filtre.startsWith('f:')) S.filtre = 'tout'; S.trouve = null; S.cherche = ''; rend(); }, marque: v => { S.marque = v; rend(); }, sem: v => { S.sem = +v ? S.sem + +v : 0; rend(); },
   msg: v => { const m = [...vus(), ...tous(), ...tous('sentitems'), ...tous('archive'), ...anciens()].find(x => cleBox(x) === v); if (!m) return; if (S.vue !== 'messages') { ouvreCle(m.box, m.cle); return; } ouvreMessage(m); },
@@ -485,6 +512,12 @@ const A = {
   tache: v => formTache(v), tacheMsg: () => formTache('', courant()), pubNew: () => formPub(), pubMsg: () => formPub(courant()),
   tst: (v, el) => fais(() => poseStatut(el.dataset.k, el.dataset.t, v), 'Tâche mise à jour.'),
   modele: v => { const l = modeles(), m = l[v] || { nom: '', texte: 'Bonjour {nom},\n\n\n\nCordialement,' }; const d = fenetre(`<h2>${l[v] ? 'Modifier le modèle' : 'Nouveau modèle'}</h2>${champ('mn', 'Nom', m.nom, { max: 80 })}${champ('mt', 'Texte', m.texte, { t: 'texte', n: 10 })}${fin2('Enregistrer', l[v] ? '<button type="button" class="b3" id="ms">Supprimer</button>' : '')}`, { ok: async () => { const nom = val(d, 'mn'), texte = d.querySelector('#mt').value.trim(); if (!nom || !texte) return err(d, 'Donnez un nom et un texte.'); const n = clone(l); if (l[v]) n[v] = { nom, texte }; else n.push({ nom, texte }); await changeModeles(n); dit('Modèle enregistré.'); } }); const s = d.querySelector('#ms'); if (s) s.onclick = async () => { if (!await demandeOui('Supprimer ce modèle ?', `« ${m.nom} » disparaîtra pour toute l'équipe.`, 'Supprimer')) return; try { await changeModeles(l.filter((x, i) => i !== +v)); d.close(); dit('Modèle supprimé.'); } catch (e) { err(d, erreur(e)); } rend(); }; },
+  sigOutlook: async () => { if (S.sigEnCours) return; dit('Recherche dans vos emails envoyés…'); const s = await chercheSig(); if (!s) return dit('Aucune signature avec image trouvée dans vos 30 derniers envois. Créez-la avec « Modifier ».', { mal: 1 }); await fais(() => gardeSig(s), 'Signature reprise d\'Outlook.'); },
+  maSig: () => { const s = maSig() || { avant: 'Bien à vous,', img: '', apres: '', lienT: '', lienU: '' }; let img = s.img, w = s.w;
+    const d = fenetre(`<h2>Ma signature</h2>${champ('xa', 'Texte avant l\'image', s.avant, { t: 'texte', n: 3, max: 1000 })}<label for="xi">Image, 300 Ko au plus</label><div class="apercu" id="xv"></div><input id="xi" type="file" accept="image/png,image/jpeg,image/gif"><button type="button" class="b2 g0" id="xr">Retirer l'image</button>${champ('xp', 'Texte après l\'image', s.apres, { t: 'texte', n: 2, max: 1000 })}${champ('xt', 'Texte du lien (facultatif)', s.lienT)}${champ('xu', 'Adresse du lien', s.lienU, { max: 600, ph: 'https://' })}${fin2('Enregistrer')}`, { ok: async () => { const u = val(d, 'xu'), g = u && window.GUARD.checkUrl(u, true); if (g) return err(d, 'Lien refusé : ' + g + '.'); await gardeSig({ avant: val(d, 'xa'), img, w, apres: val(d, 'xp'), lienT: val(d, 'xt') || (u ? u : ''), lienU: u }); dit('Signature enregistrée.'); } });
+    const v = () => { d.querySelector('#xv').innerHTML = imageOk(img) ? `<img src="${img}"${w ? ` width="${+w}"` : ''} alt="Image de la signature">` : '<span class="mut">Aucune image.</span>'; }; v();
+    d.querySelector('#xr').onclick = () => { img = ''; w = 0; v(); };
+    d.querySelector('#xi').onchange = e => { const f = e.target.files[0]; if (!f) return; if (f.size > 3e5) return err(d, 'Cette image dépasse 300 Ko.'); const r = new FileReader(); r.onload = () => { if (!imageOk(r.result)) return err(d, 'Choisissez une image PNG, JPEG ou GIF.'); img = r.result; w = 0; v(); }; r.readAsDataURL(f); }; },
   signature: v => { const s = signatures().find(x => x.id === v); const d = fenetre(`<h2>Signature « ${esc(s.nom)} »</h2>${champ('gt', 'Texte', s.texte, { t: 'texte', n: 6 })}${fin2('Enregistrer')}`, { ok: async () => { const t = val(d, 'gt'); await changeAcces(x => { x.signatures = clone(signatures()); x.signatures.find(y => y.id === v).texte = t; }, `a modifié la signature « ${s.nom} »`); dit('Signature enregistrée.'); } }); },
   approuve: v => fais(() => { const d = S.demandes.find(x => x.id === v); return approuver(d, v); }), refuse: async v => { const d = S.demandes.find(x => x.id === v); if (await demandeOui('Refuser la demande ?', d.nom + ' ne verra rien.', 'Refuser')) fais(async () => { await K.oublieDemande(v); S.demandes = S.demandes.filter(x => x.id !== v); }, 'Demande refusée.'); },
   ajoute: () => { const d = fenetre(`<h2>Ajouter une personne</h2>${champ('an', 'Nom')}${champ('ae', 'Adresse Microsoft 365', '', { t: 'email' })}${fin2('Ajouter')}`, { ok: async () => { const nom = val(d, 'an'), email = val(d, 'ae').toLowerCase(); if (!nom || !adresseOk(email)) return err(d, 'Indiquez un nom et une adresse valide.'); if (S.acces.personnes.some(p => p.email === email)) return err(d, 'Cette personne a déjà accès.'); await approuver({ nom, email }); } }); },

@@ -61,5 +61,32 @@ function monte(hote, corps) {
   f.onload = () => { try { const d = f.contentDocument; const h = () => { f.style.height = Math.min(12000, Math.ceil(d.body.getBoundingClientRect().height) + 6) + 'px'; }; h(); new ResizeObserver(h).observe(d.body); } catch (e) { f.style.height = '70vh'; } };
   hote.replaceChildren(f);
 }
-window.O = { esc, today, addDays, court, long, uid, initiales, clone, taille, adresses, adresseOk, texteHtml, pluriel, nettoie, monte, parseD, isoDay };
+/* Signature : lecture d'un email envoyé, ligne par ligne, jusqu'au message cité */
+function lignes(html, images) {
+  const doc = new DOMParser().parseFromString(String(html || ''), 'text/html'), out = []; let t = '', h = '';
+  doc.querySelectorAll('style,script,head,title').forEach(n => n.remove());
+  const pose = () => { const x = t.replace(/[\s\u00a0]+/g, ' ').trim(); if (x) out.push(h ? { t: x, h } : { t: x }); t = ''; h = ''; };
+  const BLOC = /^(P|DIV|TD|TR|TABLE|LI|UL|OL|H[1-6]|HR|BLOCKQUOTE|SECTION)$/;
+  const va = n => {
+    if (n.nodeType === 3) { t += n.nodeValue; return; }
+    if (n.nodeType !== 1) return;
+    if (n.tagName === 'BR') return pose();
+    if (n.tagName === 'IMG') { const c = /^cid:(.+)$/i.exec(n.getAttribute('src') || ''), d = c && images && images[c[1]]; if (d) { pose(); out.push({ i: d, w: Math.min(600, parseInt(n.getAttribute('width') || n.style.width, 10) || 0) }); } return; }
+    const b = BLOC.test(n.tagName); if (b) pose();
+    if (n.tagName === 'A' && /^https:/i.test(n.getAttribute('href') || '')) h = n.getAttribute('href');
+    n.childNodes.forEach(va); if (b) pose();
+  };
+  va(doc.body); pose();
+  const cite = out.findIndex(x => x.t && /^(de|from)\s*:|^-{3,}|a écrit\s*:$/i.test(x.t));
+  return cite < 0 ? out : out.slice(0, cite);
+}
+const pareil = (a, b) => a.i ? a.i === b.i : !b.i && a.t === b.t;
+// La signature est ce que deux emails différents ont en commun à la fin
+function commun(a, b) { let n = 0; while (n < 14 && n < a.length && n < b.length && pareil(a[a.length - 1 - n], b[b.length - 1 - n])) n++; const s = n ? a.slice(-n) : []; const k = s.findIndex(x => x.i); if (k < 0) return null; const ap = s.slice(k + 1).filter(x => !x.i), l = ap.find(x => x.h); return { avant: s.slice(0, k).map(x => x.t).join('\n'), img: s[k].i, w: s[k].w, apres: ap.filter(x => x !== l).map(x => x.t).join('\n'), lienT: l ? l.t : '', lienU: l ? l.h : '' }; }
+const imageOk = s => /^data:image\/(png|jpeg|gif);base64,[A-Za-z0-9+/=]+$/.test(s || '');
+function signe(s, src) {
+  const u = s.lienU && !window.GUARD.checkUrl(s.lienU, true) ? s.lienU : '';
+  return [s.avant ? texteHtml(s.avant) : '', imageOk(s.img) ? `<img src="${esc(src || s.img)}"${s.w ? ` width="${+s.w}"` : ''} alt="Signature" style="max-width:100%;height:auto">` : '', s.apres ? texteHtml(s.apres) : '', s.lienT ? (u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(s.lienT)}</a>` : esc(s.lienT)) : ''].filter(Boolean).join('<br>');
+}
+window.O = { lignes, commun, signe, imageOk, esc, today, addDays, court, long, uid, initiales, clone, taille, adresses, adresseOk, texteHtml, pluriel, nettoie, monte, parseD, isoDay };
 })();

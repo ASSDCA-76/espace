@@ -205,6 +205,11 @@ const M = {
     if (id) await this.maj(b, id, msg);
     else id = (await this.m(b, '/messages', { method: 'POST', headers: J, body: JSON.stringify(msg) })).id;
     e.brouillon = id; // en cas d'échec ensuite, on reprend ce brouillon au lieu d'en créer un second
+    if (e.image && e.imageFaite !== id) {
+      const x = /^data:([^;]+);base64,(.+)$/.exec(e.image.data);
+      await this.m(b, `/messages/${encodeURIComponent(id)}/attachments`, { method: 'POST', headers: J, body: JSON.stringify({ '@odata.type': '#microsoft.graph.fileAttachment', name: 'signature.' + x[1].split('/')[1], contentType: x[1], contentId: e.image.cid, isInline: true, contentBytes: x[2] }) });
+      e.imageFaite = id;
+    }
     while (e.fichiers.length) { await this.joint(b, id, e.fichiers[0]); e.fichiers.shift(); }
     return id;
   },
