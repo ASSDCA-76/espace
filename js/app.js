@@ -2,13 +2,13 @@
 (function () {
 'use strict';
 const { esc, today, addDays, court, long, uid, initiales, clone, taille, adresses, adresseOk, texteHtml, pluriel, nettoie, monte, lignes, commun, signe, imageOk, carte, classique, plat } = window.O;
-const CFG = window.APP_CONFIG || {}, DEMO = !CFG.clientId, K = DEMO ? window.DEMO : window.MICROSOFT, VERSION = 11;
+const CFG = window.APP_CONFIG || {}, DEMO = !CFG.clientId, K = DEMO ? window.DEMO : window.MICROSOFT, VERSION = 12;
 const $ = s => document.querySelector(s);
 
 /* ---------- Référentiels ---------- */
 const ST = { atraiter: 'À traiter', attente: 'En attente', traite: 'Traité' };
 const CATS = ['Bénévoles', 'DPS', 'Les Solidaires', 'Cadets', 'Partenaires et mairies', 'Presse', 'Administratif'];
-const FILTRES = { tout: 'Boîte de réception', suivre: 'À suivre', urgent: 'Urgents', libre: 'Non attribués', tard: 'Sans réponse depuis plus de 3 jours', relance: 'À relancer', confie: 'Confiés par moi', traite: 'Traités', sentitems: 'Envoyés', drafts: 'Brouillons', archive: 'Archivés', deleteditems: 'Corbeille' };
+const FILTRES = { tout: 'Boîte de réception', suivre: 'À suivre', urgent: 'Urgents', libre: 'Non attribués', tard: 'Sans réponse depuis plus de 3 jours', relance: 'À relancer', confie: 'Confiés par moi', traite: 'Traités', sentitems: 'Envoyés', drafts: 'Brouillons', archive: 'Archivés', deleteditems: 'Corbeille (éléments supprimés)' };
 const DOSS = ['sentitems', 'drafts', 'archive', 'deleteditems'];
 const TST = { afaire: 'À faire', encours: 'En cours', attente: 'En attente', avalider: 'À valider', termine: 'Terminé' };
 const PST = { idee: 'Idée', redac: 'En rédaction', revoir: 'À revoir', valid: 'À valider', prog: 'Programmée', pub: 'Publiée' };

@@ -219,11 +219,13 @@ const M = {
   // Dossiers rangés dans Outlook, sous-dossiers compris
   async dossiers(b) {
     const S = '$top=200&$select=id,displayName,childFolderCount,totalItemCount', out = [];
+    // La corbeille a sa propre entrée, avec la remise en place : elle ne figure pas parmi les dossiers, quelle que soit la langue
+    const poub = ((await this.m(b, '/mailFolders/deleteditems?$select=id', { vide: true })) || {}).id;
     const deja = /^(bo[iî]te de r[ée]ception|inbox|[ée]l[ée]ments envoy[ée]s|sent items|brouillons|drafts|archives?|bo[iî]te d.envoi|outbox|historique des conversations|conversation history)$/i;
     const lis = async (u, avant, n) => {
       const r = await this.m(b, u);
       for (const f of r.value) {
-        if (f.displayName === DOSSIER_SUIVI) continue;
+        if (f.displayName === DOSSIER_SUIVI || (!n && (f.id === poub || /^([ée]l[ée]ments supprim[ée]s|deleted items)$/i.test(f.displayName)))) continue;
         const connu = !n && deja.test(f.displayName), nom = connu ? '' : avant + f.displayName;
         if (nom && f.totalItemCount) out.push({ id: f.id, nom });
         if (f.childFolderCount && n < 4) await lis(`/mailFolders/${encodeURIComponent(f.id)}/childFolders?${S}`, nom ? nom + ' / ' : '', n + 1);
