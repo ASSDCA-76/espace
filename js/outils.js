@@ -99,3 +99,22 @@ function classique(s, src) {
 const plat = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 window.O = { carte, classique, plat, lignes, commun, signe, imageOk, esc, today, addDays, court, long, uid, initiales, clone, taille, adresses, adresseOk, texteHtml, pluriel, nettoie, monte, parseD, isoDay };
 })();
+
+/* Hauteur réellement visible. Sur certains Android, l'application installée reçoit une hauteur qui oublie
+   la barre d'état : le menu du bas se retrouve alors hors de l'écran. */
+(function () {
+'use strict';
+const R = document.documentElement, V = window.visualViewport;
+const installee = () => /Android/i.test(navigator.userAgent) && matchMedia('(display-mode: standalone)').matches;
+function mesure() {
+  const w = window.innerHeight; let h = Math.min(w, R.clientHeight || w);
+  if (V && Math.abs(V.scale - 1) < .01 && w - V.height > 0 && w - V.height < 120) h = Math.min(h, V.height);
+  // Une fenêtre installée perd toujours la barre d'état et celle des gestes : si presque rien ne manque, la mesure est fausse.
+  if (installee() && Math.abs(window.innerWidth - screen.width) < 2 && screen.height - h < 40) h = screen.height - 40 - 50;
+  R.style.setProperty('--haut', Math.floor(h) + 'px'); R.style.setProperty('--sous', Math.max(0, Math.ceil(w - h)) + 'px');
+}
+mesure(); addEventListener('resize', mesure); addEventListener('orientationchange', mesure); addEventListener('pageshow', mesure);
+if (V) V.addEventListener('resize', mesure);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) mesure(); });
+[150, 600, 1500].forEach(t => setTimeout(mesure, t));
+})();
