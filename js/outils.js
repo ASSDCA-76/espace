@@ -100,6 +100,22 @@ const plat = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '
 window.O = { carte, classique, plat, lignes, commun, signe, imageOk, esc, today, addDays, court, long, uid, initiales, clone, taille, adresses, adresseOk, texteHtml, pluriel, nettoie, monte, parseD, isoDay };
 })();
 
+/* Contrôle avant envoi : oublis et fautes de frappe */
+window.CONTROLE = (() => {
+  const ecart = (a, b) => { if (Math.abs(a.length - b.length) > 2) return 9; let p = Array.from({ length: b.length + 1 }, (_, i) => i), pp = null; for (let i = 1; i <= a.length; i++) { const c = [i]; for (let j = 1; j <= b.length; j++) { c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); if (pp && i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) c[j] = Math.min(c[j], pp[j - 2] + 1); } pp = p; p = c; } return p[b.length]; };
+  const COURANTS = ['gmail.com', 'outlook.com', 'outlook.fr', 'hotmail.com', 'hotmail.fr', 'live.fr', 'yahoo.fr', 'yahoo.com', 'orange.fr', 'wanadoo.fr', 'free.fr', 'sfr.fr', 'laposte.net', 'bbox.fr', 'icloud.com', 'neuf.fr', 'live.com', 'msn.com', 'me.com', 'gmx.fr', 'gmx.com', 'outlook.be', 'hotmail.be', 'live.be', 'yahoo.be', 'proton.me', 'protonmail.com'];
+  const FAUX = { 'gmail.fr': 'gmail.com', 'laposte.fr': 'laposte.net', 'orange.com': 'orange.fr', 'icloud.fr': 'icloud.com', 'wanadoo.com': 'wanadoo.fr', 'assdca.com': 'assdca.fr' };
+  // Une adresse déjà connue n'est jamais remise en cause
+  const adresse = (a, connues) => {
+    a = a.toLowerCase(); if (connues.includes(a)) return ''; const [n, d] = a.split('@'); if (FAUX[d]) return n + '@' + FAUX[d];
+    const doms = [...new Set([...COURANTS, ...connues.map(x => x.split('@')[1])])].filter(Boolean);
+    if (!doms.includes(d)) { const p = doms.filter(x => x.length > 5 && ecart(d, x) <= (x.length > 9 ? 2 : 1)).sort((x, y) => ecart(d, x) - ecart(d, y))[0]; if (p) return n + '@' + p; }
+    return n.length > 5 ? connues.find(x => { const [m, e] = x.split('@'); return e === d && !/\d/.test(m + n) && ecart(m, n) === 1; }) || '' : '';
+  };
+  const JOINT = /(?<!merci (pour|de) (la|votre|vos|les|cette) )(ci[- ]?joint|pi[eè]ces?[- ]jointes?|en annexe|je (vous |te )?joins(?! (au|par|d[eè]s)\b)|nous (vous )?joignons|vous trouverez (ci-|en pi)|document(s)? joint(s)?|fichier(s)? joint(s)?)/i;
+  return { adresse, sansPiece: t => JOINT.test(t), aCompleter: t => (/\{(nom|moi)\}|\[[^\]\n]{2,40}\]|\bX{3,}\b/.exec(t) || [])[0] || '' };
+})();
+
 /* Les huit dossiers, qui servent aussi de catégories, et la reprise des anciennes catégories */
 window.CLASSEMENT = {
   noms: ['Gouvernance', 'Sécurité civile', 'Solidarité - ESS', 'École et formation', 'Administration - RH', 'Finances et contrats', 'Partenaires et communication', 'Numérique'],

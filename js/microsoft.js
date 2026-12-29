@@ -266,6 +266,15 @@ const M = {
     }
     return { html: x.body.contentType === 'html' ? x.body.content : window.O.texteHtml(x.body.content), a: gens(x.toRecipients), cc: gens(x.ccRecipients), pjs, images, lien: x.webLink || '' };
   },
+  // Tous les emails d'un même échange, sauf brouillons, corbeille et indésirables
+  async conversation(b, conv) {
+    this.exclus = this.exclus || {}; if (!this.exclus[b.id]) { const l = []; for (const n of ['deleteditems', 'junkemail', 'outbox']) { const x = await this.m(b, `/mailFolders/${n}?$select=id`, { vide: true }); if (x) l.push(x.id); } this.exclus[b.id] = l; l.env = ((await this.m(b, '/mailFolders/sentitems?$select=id', { vide: true })) || {}).id; }
+    const l = []; let u = `/messages?$top=50&$select=${CHAMPS}&$filter=${encodeURIComponent(`conversationId eq '${conv.replace(/'/g, "''")}'`)}`;
+    for (let i = 0; u && i < 4; i++) { const r = await this.m(b, u); l.push(...r.value); u = r['@odata.nextLink']; }
+    return l.filter(x => !x.isDraft && !this.exclus[b.id].includes(x.parentFolderId) && x.parentFolderId !== this.suiviDir[b.id]).map(x => this.forme(b, x, x.parentFolderId === this.exclus[b.id].env ? 'sentitems' : 'tous'));
+  },
+  // Ce que la personne a écrit, sans l'historique recopié en dessous
+  async propre(b, id) { const x = await this.m(b, `/messages/${encodeURIComponent(id)}?$select=uniqueBody`, { headers: { Prefer: 'IdType="ImmutableId", outlook.body-content-type="text"' } }); return (x.uniqueBody || {}).content || ''; },
   async pieceJointe(b, id, a) { return (await this.m(b, `/messages/${encodeURIComponent(id)}/attachments/${encodeURIComponent(a)}/$value`, { brut: true })).blob(); },
   maj(b, id, p) { return this.m(b, '/messages/' + encodeURIComponent(id), { method: 'PATCH', headers: J, body: JSON.stringify(p) }); },
   lu(b, id, v) { return this.maj(b, id, { isRead: v }); },
@@ -294,7 +303,7 @@ const M = {
       await this.m(b, `/messages/${encodeURIComponent(id)}/attachments`, { method: 'POST', headers: J, body: JSON.stringify({ '@odata.type': '#microsoft.graph.fileAttachment', name: 'signature.' + x[1].split('/')[1], contentType: x[1], contentId: e.image.cid, isInline: true, contentBytes: x[2] }) });
       e.imageFaite = id;
     }
-    while (e.fichiers.length) { await this.joint(b, id, e.fichiers[0]); e.fichiers.shift(); }
+    while (e.fichiers.length) { await this.joint(b, id, e.fichiers[0]); e.fichiers.shift(); e.pjPosee = 1; }
     return id;
   },
   async joint(b, id, f) {

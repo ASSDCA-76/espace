@@ -43,3 +43,7 @@ Huit dossiers Outlook servent aussi de catégories (`CLASSEMENT` dans `js/outils
 ## Version 15
 
 Envoi programmé (l'heure de départ est confiée à Exchange), transmission d'une facture en un geste, raccourcis sur l'icône (`shortcuts` du manifeste).
+
+## Version 16
+
+Un email ouvert affiche les autres emails du même échange. Avant l'envoi, l'Espace signale une pièce jointe oubliée, une adresse douteuse ou un passage à compléter (`CONTROLE` dans `js/outils.js`).
