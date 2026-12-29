@@ -205,8 +205,8 @@ const M = {
   forme(b, x, dossier) {
     const f = gens([x.from || {}])[0];
     if (dossier === 'tous') dossier = x.isDraft ? 'drafts' : x.parentFolderId && x.parentFolderId === (this.connus[b.id] || {}).inbox ? 'inbox' : f.email && f.email === (b.adresse || this.email || '').toLowerCase() ? 'sentitems' : 'autre';
-    else if (!['inbox', 'sentitems', 'drafts', 'archive'].includes(dossier)) dossier = 'autre';
-    return { id: x.id, parent: x.parentFolderId || '', cle: x.internetMessageId || x.id, box: b.id, dossier, de: f, a: gens(x.toRecipients), sujet: x.subject || '(sans objet)', date: dossier === 'drafts' ? x.lastModifiedDateTime : (dossier === 'sentitems' ? x.sentDateTime : x.receivedDateTime) || x.receivedDateTime, lu: x.isRead, pj: x.hasAttachments, conv: x.conversationId, apercu: x.bodyPreview || '', cats: x.categories || [], lien: x.webLink || '' };
+    else if (!['inbox', 'sentitems', 'drafts', 'archive', 'deleteditems'].includes(dossier)) dossier = 'autre';
+    return { id: x.id, parent: x.parentFolderId || '', cle: x.internetMessageId || x.id, box: b.id, dossier, brouillon: !!x.isDraft, de: f, a: gens(x.toRecipients), sujet: x.subject || '(sans objet)', date: dossier === 'drafts' ? x.lastModifiedDateTime : (dossier === 'sentitems' ? x.sentDateTime : x.receivedDateTime) || x.receivedDateTime, lu: x.isRead, pj: x.hasAttachments, conv: x.conversationId, apercu: x.bodyPreview || '', cats: x.categories || [], lien: x.webLink || '' };
   },
   async liste(b, dossier, o = {}) {
     let u = o.suite;

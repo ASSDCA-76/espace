@@ -27,3 +27,7 @@ Mise à jour : augmenter `VERSION` dans `js/app.js`, `version.json` et les `?v=`
 ## Version 10
 
 Les pages sont rangées en cinq menus : Accueil, Échanges, Actions, Association, Réglages (fonction `GROUPES` de `js/app.js`). Le bouton « Créer » ajoute un élément depuis n'importe quelle page. Dans Messages, glisser un email le met à la corbeille d'Outlook, et un appui long ou « Sélectionner » permet d'en choisir plusieurs.
+
+## Version 11
+
+Le bouton « Corbeille » de Messages ouvre les éléments supprimés d'Outlook. « Remettre en place » en sort un ou plusieurs emails.
