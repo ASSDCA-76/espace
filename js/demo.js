@@ -86,6 +86,9 @@ const D = {
   async ecrisCom(d, t) { return this.e('com', t, () => { this._d.com = clone(d); }); },
   async depose(k, dossier, nom) { const d = this.db(); (d.docs = d.docs || []).push([k, dossier, nom]); this.garde(); },
   async agenda(de, a) { const d = this.db(); d.rdv = d.rdv || [{ id: 'r1', titre: 'Point avec la mairie', de: T + 'T14:00', a: T + 'T15:00', lieu: 'Mairie de Valmer' }, { id: 'r2', titre: 'Réunion du bureau', de: j(3) + 'T18:30', a: j(3) + 'T20:00', lieu: 'Siège' }]; return this.qui === 'camille' ? clone(d.rdv.filter(x => x.de >= de && x.de < a)).sort((x, y) => x.de < y.de ? -1 : 1) : []; },
+  al() { const d = this.db(); d.al = d.al || {}; return d.al[this.qui] = d.al[this.qui] || []; },
+  async alertesLis() { return clone(this.al()); }, async alertePose(x) { this.al().push({ id: uid(), k: x.k, t: x.t, q: x.q }); this.garde(); },
+  async alerteMaj(id, x) { Object.assign(this.al().find(y => y.id === id), { t: x.t, q: x.q }); this.garde(); }, async alerteOte(id) { const l = this.al(); l.splice(l.findIndex(y => y.id === id), 1); this.garde(); },
   async rendezvous(o) { const d = this.db(); (d.rdv = d.rdv || []).push({ id: uid(), titre: o.titre, de: o.de, a: o.a, lieu: o.lieu }); this.garde(); },
   async releve(b, depuis) { return { l: this.db().mails.filter(x => this.mienne(x, b) && x.dossier !== 'drafts' && x.date >= depuis).map(x => ({ conv: x.conv, date: x.date, envoye: x.dossier === 'sentitems', cats: x.cats, cle: x.cle })), tronque: false }; },
   // La boîte personnelle n'appartient qu'à la présidence dans la démonstration

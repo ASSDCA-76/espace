@@ -44,6 +44,12 @@ Huit dossiers Outlook servent aussi de catégories (`CLASSEMENT` dans `js/outils
 
 Envoi programmé (l'heure de départ est confiée à Exchange), transmission d'une facture en un geste, raccourcis sur l'icône (`shortcuts` du manifeste).
 
+## Version 22
+
+- Alertes : rappels de 15 minutes posés dans l'agenda principal d'Outlook (catégorie « Espace ASSDCA », privés, sans bloquer l'agenda), pour les 120 jours à venir. Ils portent une marque propre à l'Espace : les autres rendez-vous ne sont jamais touchés. Un rappel retiré à la main n'est pas reposé. Une source illisible ne fait rien supprimer.
+- Autorisation utilisée : `Calendars.ReadWrite`, déjà en place. Rien n'est ajouté tant que la personne n'active pas la page « Alertes ».
+- Confier un email, le faire valider ou le renvoyer à corriger peut aussi prévenir le collègue par email.
+
 ## Version 21
 
 Fiche d'accès : « Prévenir par email » envoie à la personne un message préparé selon ce qui lui est ouvert, depuis la boîte de l'administrateur, qui peut le relire. Coché pour un premier accès, décoché pour un changement. Rien ne part si le partage SharePoint a échoué. Une demande d'accès s'approuve avec la même fiche.

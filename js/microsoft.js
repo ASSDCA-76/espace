@@ -17,7 +17,9 @@ const CHAMPS = 'id,subject,from,toRecipients,receivedDateTime,sentDateTime,lastM
 const J = { 'Content-Type': 'application/json' };
 const REPERE = '<div id="espace-cite"><br></div>';
 const FICH = ['acces.json', 'modeles.json', 'reunions.json'];
-const PERSO = ['signature', 'notes', 'engagements', 'habitudes', 'ecartes', 'programmes', 'facture', 'nouveaux'];
+const PERSO = ['signature', 'notes', 'engagements', 'habitudes', 'ecartes', 'programmes', 'facture', 'nouveaux', 'alertes'];
+// Marque posée sur les rappels de l'Espace, pour ne jamais toucher aux autres rendez-vous
+const MARQ = 'String {5d1a7c52-3b0e-4c7f-9a55-6e2f41c0a913} Name EspaceAlerte', CLEA = 'String {5d1a7c52-3b0e-4c7f-9a55-6e2f41c0a913} Name EspaceCle';
 const LIMITE_PJ = 20e6, PETITE_PJ = 3e6;
 
 // Le suivi est rangé en texte codé pour qu'Outlook ne le remette pas en forme
@@ -216,10 +218,21 @@ const M = {
 
   /* Agenda de la personne connectée */
   async agenda(de, a) {
-    const r = await this.g(`/me/calendarView?startDateTime=${de}T00:00:00&endDateTime=${a}T00:00:00&$top=100&$orderby=start/dateTime&$select=id,subject,start,end,location,isAllDay,isCancelled,webLink`, { scopes: AGENDA, headers: { Prefer: 'outlook.timezone="Europe/Paris"' } });
-    return r.value.filter(x => !x.isCancelled).map(x => ({ id: x.id, titre: x.subject || '(sans titre)', de: x.start.dateTime.slice(0, 16), a: x.end.dateTime.slice(0, 16), jour: x.isAllDay, lieu: (x.location || {}).displayName || '', lien: x.webLink || '' }));
+    const r = await this.g(`/me/calendarView?startDateTime=${de}T00:00:00&endDateTime=${a}T00:00:00&$top=100&$orderby=start/dateTime&$select=id,subject,start,end,location,isAllDay,isCancelled,webLink,categories`, { scopes: AGENDA, headers: { Prefer: 'outlook.timezone="Europe/Paris"' } });
+    return r.value.filter(x => !x.isCancelled && !(x.categories || []).includes('Espace ASSDCA')).map(x => ({ id: x.id, titre: x.subject || '(sans titre)', de: x.start.dateTime.slice(0, 16), a: x.end.dateTime.slice(0, 16), jour: x.isAllDay, lieu: (x.location || {}).displayName || '', lien: x.webLink || '' }));
   },
   rendezvous(o) { const z = 'Europe/Paris'; return this.g('/me/events', { method: 'POST', scopes: AGENDA, headers: J, body: JSON.stringify({ subject: o.titre, start: { dateTime: o.de + ':00', timeZone: z }, end: { dateTime: o.a + ':00', timeZone: z }, location: { displayName: o.lieu }, body: { contentType: 'text', content: o.note || '' }, attendees: o.invites.map(x => ({ emailAddress: { address: x }, type: 'required' })) }) }); },
+
+  /* Alertes : rappels courts dans l'agenda principal, le seul qui fait sonner le téléphone */
+  forA(x) { const z = 'Europe/Paris', f = new Date(new Date(x.q + ':00Z').getTime() + 15 * 60000).toISOString().slice(0, 16); return { subject: x.t, body: { contentType: 'text', content: x.b }, start: { dateTime: x.q + ':00', timeZone: z }, end: { dateTime: f + ':00', timeZone: z }, isReminderOn: true, reminderMinutesBeforeStart: 0, showAs: 'free', sensitivity: 'private', categories: ['Espace ASSDCA'] }; },
+  async alertesLis() {
+    const l = []; let u = `/me/events?$top=100&$select=id,subject,start&$filter=${encodeURIComponent(`singleValueExtendedProperties/Any(ep: ep/id eq '${MARQ}' and ep/value eq 'oui')`)}&$expand=${encodeURIComponent(`singleValueExtendedProperties($filter=id eq '${CLEA}')`)}`;
+    for (let i = 0; u && i < 10; i++) { const r = await this.g(u, { scopes: AGENDA, headers: { Prefer: 'outlook.timezone="Europe/Paris"' } }); l.push(...r.value); u = r['@odata.nextLink']; }
+    return l.map(x => ({ id: x.id, t: x.subject || '', q: x.start.dateTime.slice(0, 16), k: ((x.singleValueExtendedProperties || [])[0] || {}).value || '' })).filter(x => x.k);
+  },
+  alertePose(x) { return this.g('/me/events', { method: 'POST', scopes: AGENDA, headers: J, body: JSON.stringify(Object.assign(this.forA(x), { transactionId: ('espace-' + x.k + '-' + x.q).slice(0, 200), singleValueExtendedProperties: [{ id: MARQ, value: 'oui' }, { id: CLEA, value: x.k }] })) }); },
+  alerteMaj(id, x) { return this.g('/me/events/' + encodeURIComponent(id), { method: 'PATCH', scopes: AGENDA, headers: J, body: JSON.stringify(this.forA(x)) }); },
+  alerteOte(id) { return this.g('/me/events/' + encodeURIComponent(id), { method: 'DELETE', scopes: AGENDA, vide: true }); },
 
   // Relevé pour le bilan : dates et expéditeurs seulement, ni objet ni contenu
   async releve(b, depuis) {

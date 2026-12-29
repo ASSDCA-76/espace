@@ -39,7 +39,8 @@ const reunion = id => S.bu && S.bu.reunions.find(r => r.id === id);
 const surReunion = (id, fn, action) => change(d => { const r = d.reunions.find(x => x.id === id); if (!r) throw { msg: 'Cette réunion n\'existe plus.' }; fn(r, d); }, action);
 // Prochaine date utile d'une subvention : dépôt, puis bilan à rendre
 const suiteS = s => s.statut === 'prep' && s.limite ? { titre: 'Subvention à déposer : ' + s.financeur, date: s.limite } : s.statut === 'accordee' && s.bilan ? { titre: 'Bilan à rendre : ' + s.financeur, date: s.bilan } : null;
-const alertes = () => S.bu ? [...S.bu.echeances, ...S.bu.subventions.map(s => { const x = suiteS(s); return x && Object.assign(x, { id: 's-' + s.id, type: 'Subvention', rappel: '45', resp: s.resp }); }).filter(Boolean)].filter(e => !e.clos && jours(e.date) <= +(e.rappel || 60)).sort((a, b) => a.date < b.date ? -1 : 1) : [];
+const dates = () => S.bu ? [...S.bu.echeances, ...S.bu.subventions.map(s => { const x = suiteS(s); return x && Object.assign(x, { id: 's-' + s.id, type: 'Subvention', rappel: '45', resp: s.resp }); }).filter(Boolean)].filter(e => !e.clos) : [];
+const alertes = () => S.bu ? dates().filter(e => jours(e.date) <= +(e.rappel || 60)).sort((a, b) => a.date < b.date ? -1 : 1) : [];
 const etatE = e => { const j = jours(e.date); return e.clos ? tag('Close', 'gry') : j < 0 ? tag('Dépassée', 'red') : j <= 15 ? tag(j ? 'Dans ' + pluriel(j, 'jour', 'jours') : 'Aujourd\'hui', 'red') : j <= +(e.rappel || 60) ? tag('Dans ' + pluriel(j, 'jour', 'jours'), 'org') : tag(date(e.date), 'gry'); };
 const date = d => new Date(d + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -364,6 +365,6 @@ setInterval(() => { if (!DEMO && S.vue === 'gens' && S.arg && !document.hidden &
 function arrive() { if (S.vue === 'gens' && S.arg && S.pers) litFil(S.arg); if (S.vue === 'chercher') setTimeout(() => { const n = document.getElementById('gq'); if (n) n.focus(); }, 30); gardeNotes().catch(x => dit(erreur(x), { mal: 1 })); }
 const sale = () => !!(S.bu && S.bu.reunions.some(r => r.points.some(p => brou['n' + p.id] != null && brou['n' + p.id] !== p.notes)));
 const vide = () => { Object.keys(brou).forEach(k => delete brou[k]); Object.assign(S, { bu: null, buT: null, etatB: '', gq: '', gr: null, pq: '', fil: {}, teams: null, etatT: '', tmsg: {} }); };
-return { peut, attendre, controleRel, lit, pourJour, vNotes, vAttentes, vReunions, vChercher, vGens, actions, arrive, sale, garde: gardeNotes, vide, alertes, nDois: () => attentes().dois.filter(x => x.avant && x.avant < today()).length };
+return { peut, dates, attendre, controleRel, lit, pourJour, vNotes, vAttentes, vReunions, vChercher, vGens, actions, arrive, sale, garde: gardeNotes, vide, alertes, nDois: () => attentes().dois.filter(x => x.avant && x.avant < today()).length };
 };
 })();
