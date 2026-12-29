@@ -1,0 +1,17 @@
+from nav import nav
+s=open('demo.py').read(); i=s.index("    g=nouvelle(1440,900); g.goto(U)")
+s=s[:i]+r'''
+    for w,h in ((390,844),(884,1104),(1440,900)):
+        g=nouvelle(w,h); g.goto(U); g.wait_for_selector('.avis >> text=huit dossiers'); g.click('.avis >> text=Voir le plan'); g.wait_for_selector('h1 >> text=Dossiers Outlook'); g.evaluate("document.querySelector('#toast').className=''"); g.click('[data-a=planVoir]'); g.wait_for_selector('.dt'); g.wait_for_timeout(200); g.screenshot(path=f'80-{w}.png',full_page=False)
+        v=lambda t:g.locator('.dt',has_text=t).first.locator('select').input_value(); ok('plan', v('Postes de secours')=='Sécurité civile' and v('Jardin')=='' and v('Partenaires / 2025')=='Partenaires et communication')
+        g.locator('[data-a=planLance]').scroll_into_view_if_needed(); g.screenshot(path=f'81-{w}.png'); g.click('[data-a=planLance]'); g.click('dialog button[type=submit]'); g.wait_for_selector('text=3 emails rangés, 4 dossiers vides'); g.click('[data-a=triVoir]'); g.wait_for_selector('[data-a=triLance]'); g.locator('[data-a=triLance]').scroll_into_view_if_needed(); g.screenshot(path=f'82-{w}.png'); g.locator('.dt',has_text='Merci pour votre').locator('select').select_option('Partenaires et communication'); g.click('[data-a=triLance]'); g.click('dialog button[type=submit]'); g.wait_for_selector('text=Relire la boîte de réception'); ok('réception triée',True)
+        ok('sans débordement', g.evaluate('document.documentElement.scrollWidth<=innerWidth && document.querySelector(".pg").scrollWidth<=document.querySelector(".pg").clientWidth'))
+        g.goto(U); g.wait_for_selector('.li'); ok('plus d avis', g.locator('.avis').count()==0)
+        # répondre puis classer en attendant
+        g.goto(U+'#messages'); g.wait_for_selector('.mi'); g.click('#liste >> text=Convention à signer'); g.wait_for_selector('#actions >> text=Répondre'); g.screenshot(path=f'83-{w}.png'); g.click('#actions >> text=Répondre'); g.fill('#et','Bien reçu'); g.select_option('#er','laisse'); ok('dossier masqué si on laisse', not g.locator('#er2').is_visible()); g.select_option('#er','attente'); g.locator('#er2').scroll_into_view_if_needed(); g.screenshot(path=f'84-{w}.png'); d=g.input_value('#er2'); g.click('dialog button[type=submit]'); g.locator('dialog').last.locator('button[type=submit]').click(); g.wait_for_selector('#toast >> text=réponse attendue'); g.goto(U+'#attentes'); g.wait_for_selector('.at >> text=Convention à signer'); ok('attendu dans Qui attend quoi : '+d, True)
+        g.goto(U+'#messages'); g.wait_for_selector('.mi'); ok('sorti de la réception', g.locator('#liste >> text=Convention à signer').count()==0); o=[x for x in g.locator('#filtre option').all_inner_texts() if x==d]; g.select_option('#filtre',label=d); g.click('#liste >> text=Convention à signer'); g.click('#actions >> text=Remettre en réception'); g.wait_for_selector('#toast >> text=remis en réception'); ok('rangé puis remis en réception', True)
+        g.select_option('#filtre','tout'); g.click('text=Sélectionner'); g.click('#liste >> text=Convention à signer'); g.click('#liste >> text=Votre compte'); g.screenshot(path=f'85-{w}.png'); g.click('#choix >> text=Classer'); g.wait_for_timeout(100); g.screenshot(path=f'86-{w}.png'); g.click('dialog >> text=Gouvernance'); g.wait_for_selector('#toast >> text=2 emails classés dans « Gouvernance »'); ok('classés ensemble', True)
+    b.close()
+print('erreurs:',errs)
+'''
+exec(compile(s,'dos','exec'))

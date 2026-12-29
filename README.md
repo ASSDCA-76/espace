@@ -44,6 +44,15 @@ Huit dossiers Outlook servent aussi de catégories (`CLASSEMENT` dans `js/outils
 
 Envoi programmé (l'heure de départ est confiée à Exchange), transmission d'une facture en un geste, raccourcis sur l'icône (`shortcuts` du manifeste).
 
+## Versions 18 et 19
+
+- Suivi : première lecture complète, puis seulement les fiches qui ont changé. Les réglages personnels sont toujours retrouvés, quel que soit le nombre d'emails suivis.
+- Le filtre des nouveaux expéditeurs et les réponses attendues se mettent à jour à chaque lecture automatique.
+- Un email en cours d'écriture est gardé en brouillon toutes les 30 secondes (`delaiBrouillon` dans `config.js`) et quand on quitte l'application. Un brouillon de réponse garde l'email d'origine intact.
+- Accès : copie de sécurité hebdomadaire dans « Application Espace / Sauvegardes », retour à une copie, contrôle des partages SharePoint, alerte si un retrait d'accès est incomplet.
+- Connexion : `vendor/msal-browser.min.js` est la version 4.30.0 officielle (support long). La version 5 demandera une nouvelle adresse de retour dans Entra.
+- Essais : `bash essais/lance.sh` (données fictives). GitHub les lance à chaque envoi. Une version passe d'abord par la branche `essai`, puis par `main` si tout est réussi.
+
 ## Version 17
 
 - Plus tard : un email quitte la liste et revient en tête le jour choisi. À l'envoi, « Si personne ne répond » note une attente, close dès qu'une réponse arrive.

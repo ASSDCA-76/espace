@@ -69,7 +69,14 @@ const D = {
   async chatMessages(id) { return this.ch().find(x => x.id === id).l.map((y, i) => ({ id: String(i), date: y.d, de: P.find(p => p[0] === y.q)[1], moi: y.q === this.qui, texte: y.t })).reverse(); },
   async chatEnvoie(id, t) { this.ch().find(x => x.id === id).l.push({ q: this.qui, d: new Date().toISOString(), t }); this.garde(); },
   async oublieDemande(id) { this.db().demandes = this._d.demandes.filter(x => x.id !== id); this.garde(); },
-  async ouvreDossier() {}, async fermeDossier() {},
+  async ouvreDossier() {}, async fermeDossier(email) { const d = this.db(); d.restes = (d.restes || []).filter(x => x.email !== email); this.garde(); return []; },
+  async retirePartage(n, email) { await this.fermeDossier(email); return true; },
+  async partages() { const d = this.db(); d.restes = d.restes || [{ nom: 'Paul Ancien', email: 'paul@exemple.fr' }]; const c = { nom: 'Camille Roy', email: 'camille@exemple.fr', ecrit: true, proprio: true }, m = { nom: 'Membres du site', email: '', groupe: true, ecrit: true, herite: true }; return { '': [c, m], 'acces.json': [c, m, ...d.restes.map(x => Object.assign({}, x, { ecrit: false }))], 'modeles.json': [c, m], 'reunions.json': [c, m] }; },
+  async droits() { return [{ nom: 'Camille Roy', email: 'camille@exemple.fr', ecrit: true }, { nom: 'Membres du site', email: '', groupe: true, ecrit: true, herite: true }]; },
+  async copies() { return clone(this.db().copies || []).map(x => ({ id: x.id, nom: x.nom, le: x.le })).sort((p, q) => p.le < q.le ? 1 : -1); },
+  async lisCopie(id) { return clone(this.db().copies.find(x => x.id === id).data); },
+  async ecrisCopie(nom, data) { const d = this.db(); (d.copies = d.copies || []).push({ id: uid(), nom, le: new Date().toISOString(), data: clone(data) }); this.garde(); },
+  async oteBrouillon(b, id) { const d = this.db(); d.mails = d.mails.filter(x => x.id !== id || x.dossier !== 'drafts'); this.garde(); },
   async lisProjets() { const d = this.db(); return { annuaire: clone(d.annuaire), projets: Object.keys(d.projets).map(k => ({ key: k, data: clone(d.projets[k]), etag: String(d.v[k]) })) }; },
   async lisProjet(k) { return { key: k, data: clone(this.db().projets[k]), etag: String(this._d.v[k]) }; },
   async ecrisProjet(k, d, t) { return this.e(k, t, () => { this._d.projets[k] = clone(d); }); },
@@ -101,9 +108,10 @@ const D = {
   async annuleProgramme(b, id) { const x = this.x(id); if (!x) return { parti: true }; x.dossier = 'drafts'; this.garde(); return { copie: id }; },
   async pose(b, e, dossier) {
     const p = P.find(x => x[0] === this.qui), d = this.db(), r = e.ref && this.x(e.ref);
+    const deja = ((e.brouillon && this.x(e.brouillon)) || {}).pjs || [];
     d.mails = d.mails.filter(x => x.id !== e.brouillon);
     const id = e.brouillon || uid();
-    d.mails.push({ id, cle: '<' + id + '@demo>', box: b.id, qui: this.qui, dossier, de: { nom: p[1], email: b.adresse || p[2] }, a: e.a.map(x => ({ nom: x, email: x })), cc: e.cc.map(x => ({ nom: x, email: x })), sujet: e.sujet || '(sans objet)', date: new Date().toISOString(), lu: true, pj: e.fichiers.length > 0, pjs: e.fichiers.map(f => ({ id: uid(), nom: f.name, taille: f.size, type: f.type })), conv: r ? r.conv : 'c' + id, apercu: e.texte.slice(0, 120), texte: e.texte, cats: [], lien: '', html: e.html, images: e.image ? { [e.image.cid]: e.image.data } : {} });
+    d.mails.push({ id, cle: '<' + id + '@demo>', box: b.id, qui: this.qui, dossier, de: { nom: p[1], email: b.adresse || p[2] }, a: e.a.map(x => ({ nom: x, email: x })), cc: e.cc.map(x => ({ nom: x, email: x })), sujet: e.sujet || '(sans objet)', date: new Date().toISOString(), lu: true, pj: e.fichiers.length + deja.length > 0, pjs: deja.concat(e.fichiers.map(f => ({ id: uid(), nom: f.name, taille: f.size, type: f.type }))), conv: r ? r.conv : 'c' + id, apercu: e.texte.slice(0, 120), texte: e.texte, cats: [], lien: '', html: e.html, images: e.image ? { [e.image.cid]: e.image.data } : {} });
     e.conv = d.mails[d.mails.length - 1].conv; this.garde(); return (e.brouillon = id);
   },
   async envoie(b, e) { await this.pose(b, e, 'sentitems'); }, brouillon(b, e) { return this.pose(b, e, 'drafts'); },

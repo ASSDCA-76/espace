@@ -1,0 +1,21 @@
+name: Essais automatiques
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  essais:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TZ: Europe/Paris
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: pip install --quiet playwright
+      - name: Vérifier que les fichiers sont lisibles
+        run: for f in js/*.js guard.js config.js; do node --check "$f"; done
+      - name: Lancer les essais (données fictives)
+        run: bash essais/lance.sh

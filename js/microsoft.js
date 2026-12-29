@@ -13,6 +13,9 @@ const PARTAGE = ['Mail.ReadWrite.Shared', 'Mail.Send.Shared'];
 const DOSSIER_SUIVI = 'Espace ASSDCA - suivi';
 const CHAMPS = 'id,subject,from,toRecipients,receivedDateTime,sentDateTime,lastModifiedDateTime,isRead,isDraft,hasAttachments,conversationId,internetMessageId,bodyPreview,categories,webLink,parentFolderId';
 const J = { 'Content-Type': 'application/json' };
+const REPERE = '<div id="espace-cite"><br></div>';
+const FICH = ['acces.json', 'modeles.json', 'reunions.json'];
+const PERSO = ['signature', 'notes', 'engagements', 'habitudes', 'ecartes', 'programmes', 'facture', 'nouveaux'];
 const LIMITE_PJ = 20e6, PETITE_PJ = 3e6;
 
 // Le suivi est rangé en texte codé pour qu'Outlook ne le remette pas en forme
@@ -23,7 +26,7 @@ const gens = l => (l || []).map(r => ({ nom: (r.emailAddress || {}).name || (r.e
 const vers = l => l.map(a => ({ emailAddress: { address: a } }));
 
 const M = {
-  demo: false, app: null, compte: null, drive: null, suiviDir: {}, suiviId: {}, connus: {},
+  demo: false, app: null, compte: null, drive: null, suiviDir: {}, suiviId: {}, fiches: {}, connus: {},
 
   /* Connexion */
   async init() {
@@ -125,24 +128,43 @@ const M = {
     const inv = (chemin, role) => this.g(`/drives/${d}/root:/${enc(chemin)}:/invite`, { method: 'POST', headers: J, body: JSON.stringify({ recipients: [{ email }], roles: [role], requireSignIn: true, sendInvitation: false }) });
     await inv(this.E('acces.json'), 'read'); await inv(this.E('modeles.json'), 'write');
   },
+  // Renvoie les fichiers dont le partage n'a pas pu être fermé
   async fermeDossier(email) {
-    for (const n of ['acces.json', 'modeles.json', 'reunions.json']) await this.retirePartage(n, email);
+    const reste = [];
+    for (const n of FICH) { try { if (!await this.retirePartage(n, email)) reste.push(n); } catch (e) { reste.push(n); } }
+    return reste;
   },
+  async droits(n, projet) {
+    const d = await this.biblio(), l = []; let u = projet ? `/drives/${d}/items/${projet}/permissions` : `/drives/${d}/root:/${enc(n ? this.E(n) : CFG.dossierEspace)}:/permissions`;
+    while (u) { const r = await this.g(u, { vide: true }); if (!r) break; l.push(...r.value); u = r['@odata.nextLink']; }
+    const mail = x => (x.email || (/\|([^|\s]+@[^|\s]+)$/.exec(x.loginName || '') || [])[1] || '').toLowerCase();
+    return l.flatMap(p => { const v = p.grantedToV2 || {}, base = { id: p.id, herite: !!p.inheritedFrom, proprio: (p.roles || []).includes('owner'), ecrit: (p.roles || []).some(x => x !== 'read'), lien: !!p.link }, q = [v, ...(p.grantedToIdentitiesV2 || [])].filter(x => x.user || x.siteUser || x.group || x.siteGroup);
+      if (!q.length) return p.link ? [Object.assign(base, { nom: p.link.scope === 'anonymous' ? 'Toute personne qui a le lien' : p.link.scope === 'organization' ? 'Tous les comptes de l\'association qui ont le lien' : 'Lien de partage', email: '', groupe: true })] : [];
+      return q.map(x => { const o = Object.assign({}, x.siteUser, x.user), g = x.group || x.siteGroup; return Object.assign({}, base, g ? { nom: g.displayName || 'Groupe', email: '', groupe: true } : { nom: o.displayName || mail(o), email: mail(o), groupe: !mail(o) }); }); });
+  },
+  // Vrai si la personne n'a plus aucun partage à son nom sur ce fichier
   async retirePartage(n, email) {
-    const d = await this.biblio();
-    {
-      const ps = (await this.g(`/drives/${d}/root:/${enc(this.E(n))}:/permissions`, { vide: true }) || { value: [] }).value;
-      for (const p of ps) { const u = ((p.grantedToV2 || {}).user || (p.grantedToV2 || {}).siteUser || {}); if (!p.inheritedFrom && (u.email || '').toLowerCase() === email && !(p.roles || []).includes('owner')) await this.g(`/drives/${d}/root:/${enc(this.E(n))}:/permissions/${p.id}`, { method: 'DELETE' }); }
-    }
+    const d = await this.biblio(), siens = async () => (await this.droits(n)).filter(p => p.email === email);
+    for (const p of await siens()) if (!p.herite && !p.proprio && !p.lien) await this.g(`/drives/${d}/root:/${enc(this.E(n))}:/permissions/${p.id}`, { method: 'DELETE' });
+    return !(await siens()).length;
   },
+  async partages() { const o = {}; for (const n of ['', ...FICH]) o[n] = await this.droits(n); return o; },
+
+  /* Copies de sécurité : un fichier daté dans « Sauvegardes » */
+  async copies() { const d = await this.biblio(), r = await this.g(`/drives/${d}/root:/${enc(this.E('Sauvegardes'))}:/children?$top=999&$select=id,name,createdDateTime`, { vide: true }); return ((r && r.value) || []).filter(x => /^sauvegarde-.*\.json$/.test(x.name)).map(x => ({ id: x.id, nom: x.name, le: x.createdDateTime })).sort((p, q) => p.le < q.le ? 1 : -1); },
+  async lisCopie(id) { const d = await this.biblio(); return JSON.parse(await (await this.g(`/drives/${d}/items/${id}/content`, { brut: true })).text()); },
+  ecrisCopie(nom, data) { return this.ecris(this.E('Sauvegardes/' + nom), data, null); },
 
   /* Projets et communication : mêmes fichiers que les applications existantes */
+  // Une personne sans accès aux projets n'en lit aucun ; les projets des autres équipes ne sont pas gardés
   async lisProjets() {
     const d = await this.biblio();
-    const [ann, dirs] = await Promise.all([this.lis(CFG.dossierProjets + '/annuaire.json'), this.g(`/drives/${d}/root:/${enc(CFG.dossierProjets + '/Projets')}:/children?$select=id,name,folder&$top=999`, { vide: true })]);
-    const ids = dirs ? dirs.value.filter(x => x.folder).map(x => x.id) : ((ann.data || {}).index || []);
-    const l = await Promise.all(ids.map(id => this.lisProjet(id).catch(() => null)));
-    return { annuaire: ann.data || { personnes: [] }, projets: l.filter(p => p && p.data) };
+    const ann = await this.lis(CFG.dossierProjets + '/annuaire.json'), p = ((ann.data || {}).personnes || []).find(x => (x.email || '').toLowerCase() === this.email);
+    if (!p || !p.acces) return { annuaire: ann.data || { personnes: [] }, projets: [] };
+    const dirs = await this.g(`/drives/${d}/root:/${enc(CFG.dossierProjets + '/Projets')}:/children?$select=id,name,folder&$top=999`, { vide: true });
+    const ids = dirs ? dirs.value.filter(x => x.folder).map(x => x.id) : ((ann.data || {}).index || []), sien = x => p.acces === 'admin' || x.piloteId === p.id || (x.equipe || []).some(e => e.personId === p.id);
+    const l = await Promise.all(ids.map(id => this.lisProjet(id).then(x => x && x.data && sien(x.data) ? x : null).catch(() => null)));
+    return { annuaire: ann.data, projets: l.filter(Boolean) };
   },
   async lisProjet(id) {
     const d = await this.biblio();
@@ -291,7 +313,7 @@ const M = {
     }
     if (e.cite) {
       const cite = e.cite, pos = /<body[^>]*>/i.exec(cite);
-      corps = pos ? cite.slice(0, pos.index + pos[0].length) + e.html + '<br>' + cite.slice(pos.index + pos[0].length) : e.html + '<br>' + cite;
+      corps = pos ? cite.slice(0, pos.index + pos[0].length) + e.html + REPERE + cite.slice(pos.index + pos[0].length) : e.html + REPERE + cite;
     }
     const msg = { subject: e.sujet, body: { contentType: 'HTML', content: corps }, toRecipients: vers(e.a), ccRecipients: vers(e.cc) };
     if (b.id !== 'moi') msg.from = { emailAddress: { address: b.adresse } };
@@ -329,6 +351,8 @@ const M = {
   async connu(b, email, depuis) { const r = await this.m(b, `/messages?$top=25&$select=id,from,receivedDateTime,isDraft&$search=${encodeURIComponent('"participants:' + email.replace(/["\\]/g, '') + '"')}`), moi = (this.email || '').toLowerCase(); return r.value.some(x => !x.isDraft && (x.receivedDateTime < depuis || gens([x.from || {}])[0].email.toLowerCase() === moi)); },
   async envoie(b, e) { const id = await this.prepare(b, e); await this.noteConv(b, e, id); await this.m(b, `/messages/${encodeURIComponent(id)}/send`, { method: 'POST' }); },
   brouillon(b, e) { return this.prepare(b, e); },
+  // Brouillon automatique abandonné. Un email déjà parti n'est jamais touché
+  async oteBrouillon(b, id) { const x = await this.m(b, `/messages/${encodeURIComponent(id)}?$select=id,isDraft`, { vide: true }); if (x && x.isDraft) await this.m(b, `/messages/${encodeURIComponent(id)}`, { method: 'DELETE', vide: true }); },
   // Envoi programmé : l'email est remis à Exchange avec une heure de départ. Il part même si l'Espace est fermé
   heure(b, id, quand) { return this.maj(b, id, { singleValueExtendedProperties: [{ id: 'SystemTime 0x3FEF', value: quand }] }); },
   async programme(b, e, quand) { const id = await this.prepare(b, e); await this.noteConv(b, e, id); await this.heure(b, id, quand); await this.m(b, `/messages/${encodeURIComponent(id)}/send`, { method: 'POST' }); return id; },
@@ -357,15 +381,19 @@ const M = {
     if (!d && creer) d = await this.m(b, '/mailFolders', { method: 'POST', headers: J, body: JSON.stringify({ displayName: DOSSIER_SUIVI, isHidden: true }) });
     return d ? (this.suiviDir[b.id] = d.id) : null;
   },
+  // Première lecture : toutes les fiches. Ensuite, seulement celles qui ont changé
   async lisSuivi(b) {
-    const d = await this.dirSuivi(b, false), out = {}; this.suiviId[b.id] = {};
-    let u = d && `/mailFolders/${d}/messages?$top=100&$select=id,subject,body&$orderby=lastModifiedDateTime%20desc`;
-    for (let i = 0; u && i < 10; i++) {
-      const r = await this.m(b, u, { headers: { Prefer: 'IdType="ImmutableId", outlook.body-content-type="text"' } });
-      for (const x of r.value) { if (out[x.subject]) continue; try { out[x.subject] = decode(x.body.content); this.suiviId[b.id][x.subject] = x.id; } catch (e) { /* fiche illisible ignorée */ } }
-      u = r['@odata.nextLink'];
-    }
-    return out;
+    const d = await this.dirSuivi(b, false); if (!d) { this.suiviId[b.id] = {}; return {}; }
+    const H = { headers: { Prefer: 'IdType="ImmutableId", outlook.body-content-type="text"' } }, ids = this.suiviId[b.id] = this.suiviId[b.id] || {}, av = this.fiches[b.id];
+    const base = `/mailFolders/${d}/messages?$top=250&$select=id,subject,body,lastModifiedDateTime`, tri = '&$orderby=lastModifiedDateTime%20desc';
+    const pose = (c, x) => { if ((x.lastModifiedDateTime || '') > c.vu) c.vu = x.lastModifiedDateTime; let f; try { f = decode(x.body.content); } catch (e) { return; /* fiche illisible ignorée */ } const y = c.f[x.subject]; if (y && (y.maj || '') >= (f.maj || '')) return; c.f[x.subject] = f; ids[x.subject] = x.id; };
+    const pages = async (c, u, max) => { for (let i = 0; u && i < max; i++) { const r = await this.m(b, u, H); r.value.forEach(x => pose(c, x)); u = r['@odata.nextLink']; } return !u; };
+    if (av && av.vu) { try { if (await pages(av, base + '&$filter=' + encodeURIComponent('lastModifiedDateTime ge ' + av.vu) + tri, 40)) return av.f; } catch (e) { if (e.code !== 400) throw e; } }
+    const c = { f: {}, vu: '' };
+    // Réglages personnels et validations : lus à part s'il y a trop de fiches pour tout lire
+    if (!await pages(c, base + tri, 40)) await pages(c, base + '&$filter=' + encodeURIComponent(b.id === 'moi' ? PERSO.map(k => `subject eq '${k}'`).join(' or ') : "startswith(subject,'valid:')"), 10);
+    if (av) for (const [k, f] of Object.entries(av.f)) if ((f.maj || '') > ((c.f[k] || {}).maj || '') && c.f[k]) c.f[k] = f; // une écriture faite pendant la lecture n'est pas perdue
+    this.fiches[b.id] = c; return c.f;
   },
   // On relit la fiche juste avant d'écrire pour garder ce qu'un collègue vient d'ajouter
   async ecrisSuivi(b, cle, fn) {
@@ -378,6 +406,7 @@ const M = {
     fn(f); f.maj = new Date().toISOString();
     const c = { subject: cle, body: { contentType: 'text', content: code(f) } };
     if (x) await this.maj(b, x.id, c); else ids[cle] = (await this.m(b, `/mailFolders/${d}/messages`, { method: 'POST', headers: J, body: JSON.stringify(c) })).id;
+    if (this.fiches[b.id]) this.fiches[b.id].f[cle] = f;
     return f;
   }
 };
