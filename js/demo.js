@@ -89,6 +89,7 @@ const D = {
   async liste(b, dossier, o = {}) { const pq = /^participants:(.+)$/i.exec(o.cherche || ''), q = pq ? '' : (o.cherche || '').toLowerCase(); return { items: clone(this.db().mails.filter(x => this.mienne(x, b) && (dossier === 'tous' || x.dossier === dossier || (x.dossier === 'autre' && x.parent === dossier)) && (!pq || x.de.email === pq[1] || x.a.some(y => y.email === pq[1])) && (!q || (x.sujet + x.de.nom + x.apercu).toLowerCase().includes(q))).sort((a, c) => a.date < c.date ? 1 : -1)), suite: null }; },
   x(id) { return this.db().mails.find(y => y.id === id); },
   async ouvre(b, id) { const x = this.x(id); return { html: x.html, a: x.a, cc: x.cc || [], pjs: x.pjs || [], images: x.images || {}, lien: '', texte: x.texte }; },
+  async connu(b, email, depuis) { return this.db().mails.some(x => this.mienne(x, b) && x.dossier !== 'drafts' && (x.a.some(y => y.email === email) || (x.de.email === email && x.date < depuis))); },
   async conversation(b, conv) { return clone(this.db().mails.filter(x => this.mienne(x, b) && x.conv === conv && !['drafts', 'deleteditems', 'attente'].includes(x.dossier))); },
   async propre(b, id) { const x = this.x(id); return x.texte || new DOMParser().parseFromString(x.html.replace(/<br\s*\/?>/gi, '\n'), 'text/html').body.textContent; },
   async pieceJointe() { return new Blob(['Pièce jointe fictive de la démonstration.'], { type: 'text/plain' }); },
@@ -103,7 +104,7 @@ const D = {
     d.mails = d.mails.filter(x => x.id !== e.brouillon);
     const id = e.brouillon || uid();
     d.mails.push({ id, cle: '<' + id + '@demo>', box: b.id, qui: this.qui, dossier, de: { nom: p[1], email: b.adresse || p[2] }, a: e.a.map(x => ({ nom: x, email: x })), cc: e.cc.map(x => ({ nom: x, email: x })), sujet: e.sujet || '(sans objet)', date: new Date().toISOString(), lu: true, pj: e.fichiers.length > 0, pjs: e.fichiers.map(f => ({ id: uid(), nom: f.name, taille: f.size, type: f.type })), conv: r ? r.conv : 'c' + id, apercu: e.texte.slice(0, 120), texte: e.texte, cats: [], lien: '', html: e.html, images: e.image ? { [e.image.cid]: e.image.data } : {} });
-    this.garde(); return (e.brouillon = id);
+    e.conv = d.mails[d.mails.length - 1].conv; this.garde(); return (e.brouillon = id);
   },
   async envoie(b, e) { await this.pose(b, e, 'sentitems'); }, brouillon(b, e) { return this.pose(b, e, 'drafts'); },
   async lisSuivi(b) { return b.id === 'moi' && this.qui !== 'camille' ? {} : clone(this.db().suivi[b.id] || {}); },

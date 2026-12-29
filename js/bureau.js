@@ -5,7 +5,7 @@ const { esc, today, addDays, court, long, uid, initiales, clone, adresseOk, text
 const TYPES = ['Convention', 'Assurance', 'Agrément', 'Contrat', 'Subvention', 'Véhicule et matériel', 'Autre'];
 const INST = ['Conseil d\'administration', 'Bureau', 'Assemblée générale', 'Réunion d\'équipe', 'Partenaires', 'Autre'];
 const RAPPEL = [['30', '1 mois avant'], ['60', '2 mois avant'], ['90', '3 mois avant'], ['180', '6 mois avant']];
-const VIDE = () => ({ version: 1, reunions: [], decisions: [], echeances: [], historique: [] });
+const VIDE = () => ({ version: 1, reunions: [], decisions: [], echeances: [], subventions: [], historique: [] });
 
 window.BUREAU = function (c) {
 const { S, K, CFG, DEMO, ic, tag, chips, dit, erreur, garde, fais, rend, va, fenetre, champ, val, err, fin2, demandeOui } = c;
@@ -37,7 +37,9 @@ async function change(fn, action) {
 }
 const reunion = id => S.bu && S.bu.reunions.find(r => r.id === id);
 const surReunion = (id, fn, action) => change(d => { const r = d.reunions.find(x => x.id === id); if (!r) throw { msg: 'Cette réunion n\'existe plus.' }; fn(r, d); }, action);
-const alertes = () => S.bu ? S.bu.echeances.filter(e => !e.clos && jours(e.date) <= +(e.rappel || 60)).sort((a, b) => a.date < b.date ? -1 : 1) : [];
+// Prochaine date utile d'une subvention : dépôt, puis bilan à rendre
+const suiteS = s => s.statut === 'prep' && s.limite ? { titre: 'Subvention à déposer : ' + s.financeur, date: s.limite } : s.statut === 'accordee' && s.bilan ? { titre: 'Bilan à rendre : ' + s.financeur, date: s.bilan } : null;
+const alertes = () => S.bu ? [...S.bu.echeances, ...S.bu.subventions.map(s => { const x = suiteS(s); return x && Object.assign(x, { id: 's-' + s.id, type: 'Subvention', rappel: '45', resp: s.resp }); }).filter(Boolean)].filter(e => !e.clos && jours(e.date) <= +(e.rappel || 60)).sort((a, b) => a.date < b.date ? -1 : 1) : [];
 const etatE = e => { const j = jours(e.date); return e.clos ? tag('Close', 'gry') : j < 0 ? tag('Dépassée', 'red') : j <= 15 ? tag(j ? 'Dans ' + pluriel(j, 'jour', 'jours') : 'Aujourd\'hui', 'red') : j <= +(e.rappel || 60) ? tag('Dans ' + pluriel(j, 'jour', 'jours'), 'org') : tag(date(e.date), 'gry'); };
 const date = d => new Date(d + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -91,7 +93,8 @@ function attentes() {
     else if (m.st === 'atraiter' && (m.tard || m.urgent)) dois.push(Object.assign(b, { qui: m.qui, ou: 'Réponse à un email, ' + m.boite, avant: '', vieux: m.date.slice(0, 10) }));
   });
   if (S.com) S.com.publications.filter(p => p.statut === 'valid').forEach(p => { const b = { quoi: p.titre, ou: 'Publication à approuver', avant: p.date || '', a: 'pub', v: p.id }; if (c.peutApprouver(p)) dois.push(Object.assign(b, { qui: p.creePar || 'Communication' })); else if (p.redacteur === S.comMoi.id) { const q = c.approbs(p).map(i => S.com.personnes.find(x => x.id === i)).filter(Boolean)[0]; doit.push(Object.assign(b, { qui: q ? q.nom : 'Communication', email: q && q.email })); } });
-  perso('engagements').filter(e => !e.fait).forEach(e => (e.sens === 'dois' ? dois : doit).push({ id: e.id, qui: e.qui, email: e.email, quoi: e.quoi, ou: 'Noté le ' + court(e.le), avant: e.avant || '' }));
+  perso('engagements').filter(e => !e.fait).forEach(e => (e.sens === 'dois' ? dois : doit).push({ id: e.id, qui: e.qui, email: e.email, quoi: e.quoi, ou: e.conv ? 'Votre email du ' + court(e.env.slice(0, 10)) + ', sans réponse' : 'Noté le ' + court(e.le), avant: e.avant || '' }));
+  c.valids().forEach(v => { if (v.etat === 'demande' && v.a === S.moi.email) dois.push({ qui: v.parNom, quoi: v.sujet, ou: 'Email à valider', avant: '', a: 'valid', v: v.k }); else if (v.par === S.moi.email && v.etat === 'demande') doit.push({ qui: v.aNom, email: v.a, quoi: v.sujet, ou: 'Validation d\'un email', avant: '', a: 'valid', v: v.k }); });
   const tri = (a, b) => (a.avant || a.vieux || '9') < (b.avant || b.vieux || '9') ? -1 : 1;
   return { dois: dois.sort(tri), doit: doit.sort(tri) };
 }
@@ -115,11 +118,33 @@ function formEng(id, o = {}) {
 function vReunions() {
   if (!S.bu) return `<h1>Réunions et échéances</h1><p class="mut vide">${esc(S.etatB && S.etatB !== 'ok' ? S.etatB : 'Lecture en cours…')}</p>`;
   if (S.arg.startsWith('r-')) return vReunion(S.arg.slice(2));
-  const o = ['decisions', 'echeances'].includes(S.arg) ? S.arg : 'liste', na = alertes().length;
-  const B = { liste: ['reunionNew', 'Nouvelle réunion'], decisions: ['decision', 'Ajouter une décision'], echeances: ['ech', 'Ajouter une échéance'] }[o];
-  const T = { liste: 'Réunions', decisions: 'Décisions', echeances: 'Échéances' }[o];
+  const o = ['decisions', 'echeances', 'subventions'].includes(S.arg) ? S.arg : 'liste', na = alertes().length;
+  const B = { liste: ['reunionNew', 'Nouvelle réunion'], decisions: ['decision', 'Ajouter une décision'], echeances: ['ech', 'Ajouter une échéance'], subventions: ['sub', 'Ajouter une demande'] }[o];
+  const T = { liste: 'Réunions', decisions: 'Décisions', echeances: 'Échéances', subventions: 'Subventions' }[o];
   return `<header class="tete"><div><h1>${T}</h1><p class="mut">${o === 'echeances' && na ? pluriel(na, 'échéance à surveiller', 'échéances à surveiller') + '. ' : ''}Partagé avec les personnes à qui cet écran est ouvert.</p></div><button type="button" class="b1" data-a="${B[0]}" data-v="">${ic('plus', 18)}${B[1]}</button></header>
-  ${{ liste: vListeR, decisions: vDecisions, echeances: vEcheances }[o]()}`;
+  ${{ liste: vListeR, decisions: vDecisions, echeances: vEcheances, subventions: vSubventions }[o]()}`;
+}
+/* ---------- Subventions ---------- */
+const STS = { prep: ['À déposer', 'org'], deposee: ['Déposée', 'blu'], accordee: ['Accordée', 'grn'], refusee: ['Refusée', 'gry'], soldee: ['Soldée', 'gry'] };
+const PIECES = ['Formulaire de demande', 'Statuts', 'Liste des dirigeants', 'Budget prévisionnel', 'Comptes du dernier exercice', 'Rapport d\'activité', 'RIB'];
+const euro = n => (+n || 0).toLocaleString('fr-FR', { maximumFractionDigits: 2 }) + ' €';
+const nombre = t => { const n = +String(t).replace(/[\s\u202f\u00a0€]/g, '').replace(',', '.'); return t === '' ? 0 : isNaN(n) || n < 0 ? null : n; };
+function vSubventions() {
+  const ord = { prep: 0, accordee: 1, deposee: 2, soldee: 3, refusee: 4 }, l = S.bu.subventions.slice().sort((a, b) => ord[a.statut] - ord[b.statut] || ((suiteS(a) || {}).date || '9').localeCompare((suiteS(b) || {}).date || '9')), an = today().slice(0, 4), som = (k, t) => l.filter(t).reduce((n, x) => n + (+x[k] || 0), 0);
+  const act = x => ['accordee', 'soldee'].includes(x.statut);
+  return `${l.length ? `<section class="card pad chs"><div class="chiffres"><div><b>${euro(som('demande', x => x.statut === 'deposee'))}</b><span class="mut">en attente de réponse</span></div><div><b>${euro(som('accorde', act))}</b><span class="mut">accordés au total</span></div><div><b>${euro(l.filter(x => x.statut === 'accordee').reduce((n, x) => n + Math.max(0, (+x.accorde || 0) - (+x.depense || 0)), 0))}</b><span class="mut">restant à dépenser</span></div></div></section>` : ''}
+  <section class="card">${l.map(x => { const n = suiteS(x), p = x.pieces || [], f = p.filter(y => y.ok).length; return `<button type="button" class="li" data-a="sub" data-v="${x.id}"><span class="g"><b>${esc(x.financeur)}</b><span class="mut">${esc(x.objet || 'Sans objet')}${x.demande ? ', ' + euro(act(x) ? x.accorde : x.demande) : ''}${x.statut === 'prep' && p.length ? `. Pièces : ${f} sur ${p.length}` : ''}${x.statut === 'accordee' && +x.accorde ? `. Dépensé : ${euro(x.depense)}` : ''}</span></span><span class="wrap">${tag(...STS[x.statut])}${n ? etatE({ date: n.date, rappel: 45 }) : ''}</span></button>`; }).join('') || '<p class="mut vide">Ajoutez vos demandes en cours. L\'Espace vous prévient avant la date de dépôt et avant le bilan à rendre.</p>'}</section>`;
+}
+function formSub(id) {
+  const e = S.bu.subventions.find(x => x.id === id) || { financeur: '', objet: '', statut: 'prep', demande: '', accorde: '', depense: '', limite: '', bilan: '', resp: S.moi.email, lien: '', note: '', pieces: PIECES.map(t => ({ t, ok: false })) }, p = e.pieces || [];
+  const m = v => v === '' || v == null ? '' : String(v).replace('.', ',');
+  const d = fenetre(`<h2>${id ? 'Subvention' : 'Nouvelle demande'}</h2>${champ('s1', 'Financeur', e.financeur, { max: 160, ph: 'Ville, Département, FDVA…' })}${champ('s2', 'Objet', e.objet, { max: 200, ph: 'Achat de matériel de secours' })}${champ('s3', 'Où en est-on', e.statut, { o: Object.entries(STS).map(([k, v]) => [k, v[0]]) })}<div class="deuxs"><div>${champ('s4', 'Montant demandé', m(e.demande), { max: 14 })}</div><div>${champ('s5', 'Montant accordé', m(e.accorde), { max: 14 })}</div><div>${champ('s6', 'Date limite de dépôt', e.limite, { t: 'date' })}</div><div>${champ('s7', 'Bilan à rendre le', e.bilan, { t: 'date' })}</div></div>${champ('s8', 'Déjà dépensé sur cette subvention', m(e.depense), { max: 14 })}<fieldset><legend>Pièces du dossier</legend><div class="pile1">${p.map((x, i) => `<label class="case"><input type="checkbox" id="sp${i}"${x.ok ? ' checked' : ''}>${esc(x.t)}</label>`).join('')}</div></fieldset>${champ('s9', 'Ajouter des pièces, une par ligne', '', { t: 'texte', n: 2, max: 1500 })}${champ('sa', 'Responsable', e.resp, { o: [['', 'Tout le monde'], ...quiB().map(x => [x.email, x.nom])] })}${champ('sb', 'Lien vers le dossier (facultatif)', e.lien, { max: 900, ph: 'https://' })}${champ('sc', 'Note (facultatif)', e.note, { t: 'texte', n: 2, max: 2000 })}${e.lien ? `<a class="b2" href="${esc(G.safeHref(e.lien))}" target="_blank" rel="noopener noreferrer">Ouvrir le dossier</a>` : ''}${fin2('Enregistrer', id ? '<button type="button" class="b3" id="sx">Supprimer</button>' : '')}`, { large: 1, ok: async () => {
+    const n = ['s4', 's5', 's8'].map(k => nombre(val(d, k))), x = { financeur: val(d, 's1'), objet: val(d, 's2'), statut: val(d, 's3'), demande: n[0], accorde: n[1], depense: n[2], limite: val(d, 's6'), bilan: val(d, 's7'), resp: val(d, 'sa'), lien: val(d, 'sb'), note: val(d, 'sc') }, g = x.lien && G.checkUrl(x.lien, true);
+    if (!x.financeur) return err(d, 'Indiquez le financeur.'); if (n.includes(null)) return err(d, 'Écrivez les montants en chiffres, par exemple 1500 ou 1500,50.'); if (x.statut === 'accordee' && !x.accorde) return err(d, 'Indiquez le montant accordé.'); if (x.statut === 'prep' && !x.limite) return err(d, 'Indiquez la date limite de dépôt.'); if (g) return err(d, 'Lien refusé : ' + g + '.');
+    x.pieces = [...p.map((y, i) => ({ t: y.t, ok: d.querySelector('#sp' + i).checked })), ...val(d, 's9').split('\n').map(t => t.trim()).filter(Boolean).map(t => ({ t: t.slice(0, 160), ok: false }))].slice(0, 40); sain(x.financeur, x.objet, x.note, ...x.pieces.map(y => y.t));
+    await change(b => { const y = b.subventions.find(z => z.id === id); if (y) Object.assign(y, x); else b.subventions.push(Object.assign({ id: uid(), le: today() }, x)); }, `a ${id ? 'modifié' : 'ajouté'} la subvention « ${x.financeur} »`); dit(x.statut === 'accordee' && !x.bilan ? 'Enregistré. Pensez à noter la date du bilan à rendre.' : 'Enregistré.');
+  } });
+  const b = d.querySelector('#sx'); if (b) b.onclick = async () => { if (await demandeOui('Supprimer cette demande ?', `« ${e.financeur} » sera retirée pour tout le monde. Pour garder une trace, choisissez plutôt « Refusée » ou « Soldée ».`, 'Supprimer')) await fais(async () => { await change(y => { y.subventions = y.subventions.filter(z => z.id !== id); }, `a supprimé la subvention « ${e.financeur} »`); d.close(); }, 'Demande supprimée.'); };
 }
 function vListeR() {
   const l = S.bu.reunions, av = l.filter(r => r.statut !== 'close').sort((a, b) => a.date < b.date ? -1 : 1), ap = l.filter(r => r.statut === 'close').sort((a, b) => a.date < b.date ? 1 : -1);
@@ -278,6 +303,19 @@ function vGens() {
 
 /* ---------- Toutes les pages (téléphone) ---------- */
 
+/* Relance automatique : une attente est notée à l'envoi, puis close dès qu'une réponse arrive */
+const attendre = x => changePerso('engagements', l => l.unshift(Object.assign({ id: uid(), sens: 'doit', le: today() }, x)));
+const vuesRel = new Set();
+async function controleRel() {
+  const l = perso('engagements').filter(e => e.conv && !e.fait), ok = [];
+  for (const e of l) {
+    let r = c.tous().find(m => m.conv === e.conv && m.date > e.env); const b = c.boites().find(x => x.id === e.box);
+    if (!r && b && e.avant <= today() && !vuesRel.has(e.id)) { vuesRel.add(e.id); try { r = (await K.conversation(b, e.conv)).find(m => m.dossier !== 'sentitems' && m.date > e.env); } catch (x) { vuesRel.delete(e.id); } }
+    if (r) ok.push(e.id);
+  }
+  if (ok.length) { await changePerso('engagements', x => x.forEach(e => { if (ok.includes(e.id)) e.fait = today(); })).catch(() => {}); rend(); }
+}
+
 /* ---------- Actions ---------- */
 const ouvre = (m) => { c.ferme(); S.trouve = [m]; S.cherche = m.sujet; va('messages'); setTimeout(() => c.ouvreMessage(c.decore(m)), 30); };
 const laNote = v => perso('notes').find(n => n.id === v) || { t: '' };
@@ -291,7 +329,7 @@ const actions = {
   eng: v => formEng(v), engFait: v => fais(() => changePerso('engagements', l => { const e = l.find(x => x.id === v); if (e) e.fait = today(); }), 'C\'est noté.'),
   relance: (v, el) => c.redaction({ a: v, sujet: 'Relance : ' + el.dataset.q, texte: `Bonjour,\n\nJe reviens vers vous au sujet de : ${el.dataset.q}.\n\nPouvez-vous me dire où vous en êtes ?\n\nMerci d'avance,` }),
   sansAttente: v => { const m = c.tous('sentitems').find(x => c.cleBox(x) === v); return m && fais(() => c.suit(m, f => { f.st = 'traite'; }), 'Retiré de la liste.'); },
-  ongR: v => va('reunions', v === 'liste' ? '' : v), ech: v => S.bu && formEch(v), echImport: () => S.bu && formImport(), decision: v => S.bu && formDec(v), reunionNew: () => formReunion(), reunionMod: v => formReunion(v), reunion: v => { c.ferme(); va('reunions', 'r-' + v); },
+  ongR: v => va('reunions', v === 'liste' ? '' : v), ech: v => S.bu && (String(v).startsWith('s-') ? formSub(v.slice(2)) : formEch(v)), sub: v => S.bu && formSub(v), echImport: () => S.bu && formImport(), decision: v => S.bu && formDec(v), reunionNew: () => formReunion(), reunionMod: v => formReunion(v), reunion: v => { c.ferme(); va('reunions', 'r-' + v); },
   rst: async v => { const r = cour(); if (v === 'close') { const n = r.points.filter(p => !p.fait).length; if (n && !await demandeOui('Terminer la réunion ?', `${pluriel(n, 'point n\'est pas traité', 'points ne sont pas traités')}. Vous pourrez les reprendre à la prochaine réunion.`, 'Terminer')) return; } await fais(async () => { await gardeNotes(); await surReunion(r.id, x => { x.statut = v; }, `a ${v === 'close' ? 'terminé' : 'ouvert'} la réunion « ${r.titre} »`); }); if (v === 'close') actions.rcr(); },
   rpt: v => fais(async () => { await gardeNotes(); await surReunion(cour().id, r => { const p = r.points.find(x => x.id === v); p.fait = !p.fait; }, 'a avancé dans l\'ordre du jour'); }),
   rmonte: v => fais(() => surReunion(cour().id, r => { const i = r.points.findIndex(x => x.id === v); if (i > 0) r.points.splice(i - 1, 0, r.points.splice(i, 1)[0]); }, 'a changé l\'ordre du jour')),
@@ -326,6 +364,6 @@ setInterval(() => { if (!DEMO && S.vue === 'gens' && S.arg && !document.hidden &
 function arrive() { if (S.vue === 'gens' && S.arg && S.pers) litFil(S.arg); if (S.vue === 'chercher') setTimeout(() => { const n = document.getElementById('gq'); if (n) n.focus(); }, 30); gardeNotes().catch(x => dit(erreur(x), { mal: 1 })); }
 const sale = () => !!(S.bu && S.bu.reunions.some(r => r.points.some(p => brou['n' + p.id] != null && brou['n' + p.id] !== p.notes)));
 const vide = () => { Object.keys(brou).forEach(k => delete brou[k]); Object.assign(S, { bu: null, buT: null, etatB: '', gq: '', gr: null, pq: '', fil: {}, teams: null, etatT: '', tmsg: {} }); };
-return { peut, lit, pourJour, vNotes, vAttentes, vReunions, vChercher, vGens, actions, arrive, sale, garde: gardeNotes, vide, alertes, nDois: () => attentes().dois.filter(x => x.avant && x.avant < today()).length };
+return { peut, attendre, controleRel, lit, pourJour, vNotes, vAttentes, vReunions, vChercher, vGens, actions, arrive, sale, garde: gardeNotes, vide, alertes, nDois: () => attentes().dois.filter(x => x.avant && x.avant < today()).length };
 };
 })();

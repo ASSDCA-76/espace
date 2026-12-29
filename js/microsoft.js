@@ -323,11 +323,15 @@ const M = {
       if (!r.ok) throw { msg: `L'envoi de « ${f.name} » a été interrompu.` };
     }
   },
-  async envoie(b, e) { const id = await this.prepare(b, e); await this.m(b, `/messages/${encodeURIComponent(id)}/send`, { method: 'POST' }); },
+  // Conversation notée avant le départ, pour savoir ensuite si quelqu'un a répondu
+  async noteConv(b, e, id) { if (e.suivre) e.conv = (await this.m(b, `/messages/${encodeURIComponent(id)}?$select=conversationId`)).conversationId; },
+  // Expéditeur déjà connu : un email plus ancien, ou un email que je lui ai envoyé
+  async connu(b, email, depuis) { const r = await this.m(b, `/messages?$top=25&$select=id,from,receivedDateTime,isDraft&$search=${encodeURIComponent('"participants:' + email.replace(/["\\]/g, '') + '"')}`), moi = (this.email || '').toLowerCase(); return r.value.some(x => !x.isDraft && (x.receivedDateTime < depuis || gens([x.from || {}])[0].email.toLowerCase() === moi)); },
+  async envoie(b, e) { const id = await this.prepare(b, e); await this.noteConv(b, e, id); await this.m(b, `/messages/${encodeURIComponent(id)}/send`, { method: 'POST' }); },
   brouillon(b, e) { return this.prepare(b, e); },
   // Envoi programmé : l'email est remis à Exchange avec une heure de départ. Il part même si l'Espace est fermé
   heure(b, id, quand) { return this.maj(b, id, { singleValueExtendedProperties: [{ id: 'SystemTime 0x3FEF', value: quand }] }); },
-  async programme(b, e, quand) { const id = await this.prepare(b, e); await this.heure(b, id, quand); await this.m(b, `/messages/${encodeURIComponent(id)}/send`, { method: 'POST' }); return id; },
+  async programme(b, e, quand) { const id = await this.prepare(b, e); await this.noteConv(b, e, id); await this.heure(b, id, quand); await this.m(b, `/messages/${encodeURIComponent(id)}/send`, { method: 'POST' }); return id; },
   async etatProgramme(b, id) {
     const x = await this.m(b, `/messages/${encodeURIComponent(id)}?$select=id,parentFolderId`, { vide: true }); if (!x) return 'absent';
     const env = await this.m(b, '/mailFolders/sentitems?$select=id', { vide: true }), sup = await this.m(b, '/mailFolders/deleteditems?$select=id', { vide: true });

@@ -44,6 +44,13 @@ Huit dossiers Outlook servent aussi de catégories (`CLASSEMENT` dans `js/outils
 
 Envoi programmé (l'heure de départ est confiée à Exchange), transmission d'une facture en un geste, raccourcis sur l'icône (`shortcuts` du manifeste).
 
+## Version 17
+
+- Plus tard : un email quitte la liste et revient en tête le jour choisi. À l'envoi, « Si personne ne répond » note une attente, close dès qu'une réponse arrive.
+- Nouveaux expéditeurs : filtre à activer dans « Expéditeurs écartés » ; un inconnu est présenté à part, jamais caché ni supprimé.
+- Brouillon à valider, dans les boîtes partagées : l'un prépare, l'autre relit, envoie ou renvoie à corriger.
+- Subventions : dépôt, pièces, montants et bilan à rendre, avec rappel 45 jours avant (`subventions` dans `reunions.json`).
+
 ## Version 16
 
 Un email ouvert affiche les autres emails du même échange. Avant l'envoi, l'Espace signale une pièce jointe oubliée, une adresse douteuse ou un passage à compléter (`CONTROLE` dans `js/outils.js`).
