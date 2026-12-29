@@ -93,6 +93,9 @@ const D = {
   async lu(b, id, v) { this.x(id).lu = v; this.garde(); },
   async categories(b, id, c) { this.x(id).cats = c; this.garde(); },
   async range(b, id, dossier) { const x = this.x(id), st = ['inbox', 'sentitems', 'drafts', 'archive', 'deleteditems'].includes(dossier); x.dossier = st ? dossier : 'autre'; x.parent = st ? '' : dossier; this.garde(); },
+  async programme(b, e) { return this.pose(b, e, 'attente'); },
+  async etatProgramme(b, id) { const x = this.x(id); return !x ? 'absent' : x.dossier === 'attente' ? 'attend' : 'parti'; },
+  async annuleProgramme(b, id) { const x = this.x(id); if (!x) return { parti: true }; x.dossier = 'drafts'; this.garde(); return { copie: id }; },
   async pose(b, e, dossier) {
     const p = P.find(x => x[0] === this.qui), d = this.db(), r = e.ref && this.x(e.ref);
     d.mails = d.mails.filter(x => x.id !== e.brouillon);

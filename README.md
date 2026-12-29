@@ -39,3 +39,7 @@ Huit dossiers Outlook servent aussi de catégories (`CLASSEMENT` dans `js/outils
 ## Version 14
 
 Échéances : « Coller une liste » ajoute plusieurs dates après vérification. « Expéditeurs écartés » met à la corbeille les emails des expéditeurs choisis, à la lecture de la boîte. « Dossiers Outlook » trie aussi l'Archive, par groupes.
+
+## Version 15
+
+Envoi programmé (l'heure de départ est confiée à Exchange), transmission d'une facture en un geste, raccourcis sur l'icône (`shortcuts` du manifeste).

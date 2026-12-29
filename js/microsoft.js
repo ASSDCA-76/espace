@@ -316,6 +316,24 @@ const M = {
   },
   async envoie(b, e) { const id = await this.prepare(b, e); await this.m(b, `/messages/${encodeURIComponent(id)}/send`, { method: 'POST' }); },
   brouillon(b, e) { return this.prepare(b, e); },
+  // Envoi programmé : l'email est remis à Exchange avec une heure de départ. Il part même si l'Espace est fermé
+  heure(b, id, quand) { return this.maj(b, id, { singleValueExtendedProperties: [{ id: 'SystemTime 0x3FEF', value: quand }] }); },
+  async programme(b, e, quand) { const id = await this.prepare(b, e); await this.heure(b, id, quand); await this.m(b, `/messages/${encodeURIComponent(id)}/send`, { method: 'POST' }); return id; },
+  async etatProgramme(b, id) {
+    const x = await this.m(b, `/messages/${encodeURIComponent(id)}?$select=id,parentFolderId`, { vide: true }); if (!x) return 'absent';
+    const env = await this.m(b, '/mailFolders/sentitems?$select=id', { vide: true }), sup = await this.m(b, '/mailFolders/deleteditems?$select=id', { vide: true });
+    return env && env.id === x.parentFolderId ? 'parti' : sup && sup.id === x.parentFolderId ? 'absent' : 'attend';
+  },
+  // Annulation : une copie modifiable est gardée en brouillon avant de retirer l'envoi
+  async annuleProgramme(b, id) {
+    if (await this.etatProgramme(b, id) !== 'attend') return { parti: true };
+    const c = await this.m(b, `/messages/${encodeURIComponent(id)}/copy`, { method: 'POST', headers: J, body: JSON.stringify({ destinationId: 'drafts' }) });
+    try { await this.m(b, `/messages/${encodeURIComponent(id)}`, { method: 'DELETE' }); }
+    catch (e) { await this.m(b, `/messages/${encodeURIComponent(c.id)}`, { method: 'DELETE', vide: true }).catch(() => {}); throw e; }
+    if (c.isDraft === false) return { copie: false };
+    await this.heure(b, c.id, new Date().toISOString()); // une heure passée : le prochain envoi sera immédiat
+    return { copie: c.id };
+  },
 
   /* Suivi : une fiche par message, rangée dans un dossier masqué de la boîte elle-même.
      Seules les personnes qui ont accès à la boîte dans Outlook peuvent donc le lire. */

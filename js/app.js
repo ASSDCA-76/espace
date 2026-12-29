@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const { esc, today, addDays, court, long, uid, initiales, clone, taille, adresses, adresseOk, texteHtml, pluriel, nettoie, monte, lignes, commun, signe, imageOk, carte, classique, plat } = window.O;
-const CFG = window.APP_CONFIG || {}, DEMO = !CFG.clientId, K = DEMO ? window.DEMO : window.MICROSOFT, VERSION = 14;
+const CFG = window.APP_CONFIG || {}, DEMO = !CFG.clientId, K = DEMO ? window.DEMO : window.MICROSOFT, VERSION = 15;
 const $ = s => document.querySelector(s);
 
 /* ---------- Référentiels ---------- */
@@ -26,7 +26,7 @@ const REGLES = {
   'Numérique': 'microsoft, github, helpdesk, solidatech, mot de passe, password, verification code, sécurité applications, informatique, meta'
 };
 const DOCS = ['Conventions', 'Réunions', 'Livrables', 'Divers'];
-const IC = { ecartes: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M6 6l12 12', actions: 'M4 5h16v14H4zM8 12l3 3 5-6', corbeille: 'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6', coche: 'M5 12l5 5L20 7', fermer: 'M6 6l12 12M18 6L6 18', ranger: 'M3 6h7l2 3h9v11H3zM12 12v5M9.5 14.5L12 17l2.5-2.5', dossiers: 'M3 6h7l2 3h9v11H3z', asso: 'M3 9l9-6 9 6zM5 9v9M10 9v9M14 9v9M19 9v9M3 21h18', reglages: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4', bas: 'M6 9l6 6 6-6', jour: 'M3 11l9-8 9 8v10h-6v-6H9v6H3z', messages: 'M3 5h18v14H3zM3 7l9 6 9-6', projets: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5', com: 'M3 10v4h4l9 5V5l-9 5zM19 9a4 4 0 0 1 0 6', modeles: 'M6 3h9l4 4v14H6zM9 12h7M9 16h7', acces: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z', tache: 'M4 5h16v14H4zM8 12l3 3 5-6', plus: 'M12 5v14M5 12h14', pj: 'M21 11l-9 9a5 5 0 0 1-7-7l9-9a3.5 3.5 0 0 1 5 5l-9 9a2 2 0 0 1-3-3l8-8', agenda: 'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4', bilan: 'M5 20V10M12 20V4M19 20v-7', chercher: 'M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13M15.5 15.5L21 21', gens: 'M9 4a4 4 0 1 0 0 8a4 4 0 1 0 0-8M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8M18 15c3 .6 4 3 4 6', attentes: 'M4 8h13l-3-3M20 16H7l3 3', reunions: 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5', tout: 'M4 6h16M4 12h16M4 18h16', note: 'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4', sortie: 'M9 21H4V3h5M16 17l5-5-5-5M21 12H9', maj: 'M20 11a8 8 0 1 0-2 6M20 4v7h-7' };
+const IC = { horloge: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7v5l3 3', ecartes: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M6 6l12 12', actions: 'M4 5h16v14H4zM8 12l3 3 5-6', corbeille: 'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6', coche: 'M5 12l5 5L20 7', fermer: 'M6 6l12 12M18 6L6 18', ranger: 'M3 6h7l2 3h9v11H3zM12 12v5M9.5 14.5L12 17l2.5-2.5', dossiers: 'M3 6h7l2 3h9v11H3z', asso: 'M3 9l9-6 9 6zM5 9v9M10 9v9M14 9v9M19 9v9M3 21h18', reglages: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4', bas: 'M6 9l6 6 6-6', jour: 'M3 11l9-8 9 8v10h-6v-6H9v6H3z', messages: 'M3 5h18v14H3zM3 7l9 6 9-6', projets: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5', com: 'M3 10v4h4l9 5V5l-9 5zM19 9a4 4 0 0 1 0 6', modeles: 'M6 3h9l4 4v14H6zM9 12h7M9 16h7', acces: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z', tache: 'M4 5h16v14H4zM8 12l3 3 5-6', plus: 'M12 5v14M5 12h14', pj: 'M21 11l-9 9a5 5 0 0 1-7-7l9-9a3.5 3.5 0 0 1 5 5l-9 9a2 2 0 0 1-3-3l8-8', agenda: 'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4', bilan: 'M5 20V10M12 20V4M19 20v-7', chercher: 'M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13M15.5 15.5L21 21', gens: 'M9 4a4 4 0 1 0 0 8a4 4 0 1 0 0-8M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8M18 15c3 .6 4 3 4 6', attentes: 'M4 8h13l-3-3M20 16H7l3 3', reunions: 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5', tout: 'M4 6h16M4 12h16M4 18h16', note: 'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4', sortie: 'M9 21H4V3h5M16 17l5-5-5-5M21 12H9', maj: 'M20 11a8 8 0 1 0-2 6M20 4v7h-7' };
 const ic = (n, t = 20) => `<svg width="${t}" height="${t}" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[n]}"/></svg>`;
 
 /* ---------- État ---------- */
@@ -93,6 +93,9 @@ async function changeAcces(fn, action) {
 async function changeModeles(liste) { const d = { liste }; garde(S.modeles || {}, d); try { S.modelesT = await K.ecrisModeles(d, S.modelesT); S.modeles = d; } catch (e) { if (e.code === 412) { await litModeles(); throw { msg: 'Quelqu\'un vient de modifier les modèles. Reprenez votre changement.' }; } throw e; } }
 async function litModeles() { const r = await K.lisModeles(); S.modeles = r.data; S.modelesT = r.etag; }
 
+/* Raccourcis de l'icône : l'action demandée attend la fin de la connexion */
+try { const q = new URLSearchParams(location.search).get('faire'); if (['email', 'note', 'tache'].includes(q)) { sessionStorage.setItem('faire', q); history.replaceState(null, '', location.pathname + location.hash); } } catch (e) { /* sans mémoire */ }
+function lanceFaire() { let q = null; try { q = sessionStorage.getItem('faire'); sessionStorage.removeItem('faire'); } catch (e) { /* sans mémoire */ } if (!q || fen) return; if (q === 'email') A.ecrire(); else if (q === 'note') A.noter(); else if ((S.proj || []).length) A.tache(''); else dit('Aucun projet ne vous est ouvert pour créer une tâche.', { mal: 1 }); }
 async function demarre() {
   try {
     if (!DEMO && window.MICROSOFT.app === null) S.moi = await K.init(); else S.moi = await K.init();
@@ -111,6 +114,7 @@ async function demarre() {
     if (S.logo == null) await litLogo();
     route(); rend();
     await Promise.all([litTout().then(() => BU.arrive()), litModeles().catch(() => {}), admin() ? litDemandes() : 0]);
+    lanceFaire(); controleProg();
   } catch (e) { ecran('Ouverture impossible', erreur(e), '<button type="button" class="b1" data-a="recharge">Réessayer</button><button type="button" class="b2" data-a="logout">Changer de compte</button>'); }
 }
 async function attente() {
@@ -190,7 +194,7 @@ function vus() {
   if (S.trouve) return S.trouve.map(decore);
   if (S.filtre.startsWith('f:')) { const [, bx, id] = S.filtre.split(':'); return ((S.listes[bx] || {})[id] || []).map(decore).filter(m => !S.cat || m.cats.includes(S.cat)); }
   const d = DOSS.includes(S.filtre) ? S.filtre : 'inbox';
-  let l = d === 'inbox' ? [...tous(), ...(S.filtre === 'relance' ? tous('sentitems') : []), ...(S.filtre !== 'tout' ? anciens() : [])].filter(TEST[S.filtre]) : tous(d);
+  let l = d === 'inbox' ? [...tous(), ...(S.filtre === 'relance' ? tous('sentitems') : []), ...(S.filtre !== 'tout' ? anciens() : [])].filter(TEST[S.filtre]) : tous(d); if (d === 'drafts') { const p = programmes().map(x => x.id); l = l.filter(m => !p.includes(m.id)); }
   return l.filter(m => (S.box === 'toutes' || m.box === S.box) && (!S.cat || m.cats.includes(S.cat)));
 }
 const courant = () => { if (!S.sel) return null; for (const b of boites()) for (const l of Object.values(S.listes[b.id] || {})) { const m = l.find(x => cleBox(x) === S.sel); if (m) return decore(m); } const t = (S.trouve || []).find(x => cleBox(x) === S.sel); return t ? decore(t) : anciens().find(x => cleBox(x) === S.sel) || null; };
@@ -322,7 +326,7 @@ function avis() {
 }
 const chips = (l, val, a) => l.map(([v, n]) => `<button type="button" class="chip${v === val ? ' on' : ''}" aria-pressed="${v === val}" data-a="${a}" data-v="${esc(v)}">${esc(n)}</button>`).join('');
 const tag = (t, c) => t ? `<span class="tag t-${c}">${esc(t)}</span>` : '';
-const etiq = m => m.dossier === 'drafts' ? tag('Brouillon', 'gry') : m.relance ? tag('À relancer', 'org') : m.dossier === 'sentitems' ? tag('Envoyé', 'blu') : m.urgent ? tag('Urgent', 'red') : m.rep ? tag('Répondu', 'grn') : m.st === 'traite' ? tag('Traité', 'grn') : m.tard ? tag('Plus de 3 jours', 'org') : m.st === 'attente' ? tag('En attente', 'gry') : '';
+const etiq = m => m.dossier === 'drafts' ? tag('Brouillon', 'gry') : m.relance ? tag('À relancer', 'org') : m.dossier === 'sentitems' ? tag('Envoyé', 'blu') : m.urgent ? tag('Urgent', 'red') : m.f.transmis ? tag('Transmise', 'grn') : m.rep ? tag('Répondu', 'grn') : m.st === 'traite' ? tag('Traité', 'grn') : m.tard ? tag('Plus de 3 jours', 'org') : m.st === 'attente' ? tag('En attente', 'gry') : '';
 
 function vJour() {
   const it = [];
@@ -359,7 +363,7 @@ function rendMessages() {
   peins('filtres', `${avis()}<div class="fl"><div class="entre"><h1>Messages</h1><button type="button" class="b1" data-a="ecrire">${ic('plus', 18)}Nouvel email</button></div><form data-f="cherche"><input id="q" type="search" aria-label="Rechercher un message" placeholder="Rechercher, puis Entrée" value="${esc(S.cherche)}"></form><div class="sx">${chips([['toutes', 'Toutes'], ...boites().map(b => [b.id, b.nom])], S.box, 'box')}</div><div class="deuxs"><select id="filtre" aria-label="Filtrer les messages" data-c="filtre">${Object.entries(FILTRES).map(([k, n]) => `<option value="${k}"${S.filtre === k ? ' selected' : ''}>${n}</option>`).join('')}${boites().filter(b => (S.dossiers[b.id] || []).length && (S.box === 'toutes' || S.box === b.id)).map(b => `<optgroup label="Dossiers, ${esc(b.nom)}">${[...S.dossiers[b.id].filter(f => f.haut && CATS.includes(f.nom)), ...S.dossiers[b.id].filter(f => f.n && !(f.haut && CATS.includes(f.nom)))].map(f => { const v = 'f:' + b.id + ':' + f.id; return `<option value="${esc(v)}"${S.filtre === v ? ' selected' : ''}>${esc(f.nom)}</option>`; }).join('')}</optgroup>`).join('')}</select><select id="cat" aria-label="Catégorie" data-c="cat"><option value="">Toutes catégories</option>${CATS.map(c => `<option${S.cat === c ? ' selected' : ''}>${c}</option>`).join('')}</select></div>${S.trouve ? `<div class="entre"><span class="mut">${pluriel(S.trouve.length, 'résultat', 'résultats')} pour « ${esc(S.cherche)} »</span><button type="button" class="b2" data-a="effaceq">Effacer</button></div>` : ''}</div>`);
   const l = vus(), [bf, d] = cible(), plus = !S.trouve && boites().some(b => (bf ? b.id === bf : S.box === 'toutes' || S.box === b.id) && (S.suites[b.id] || {})[d]);
   const poub = S.filtre === 'deleteditems' && !S.trouve, ch = S.multi && l.filter(m => S.multi.has(cleBox(m)));
-  peins('choix', ch ? `<b>${ch.length ? pluriel(ch.length, 'choisi', 'choisis') : 'Touchez les emails'}</b><span class="wrap"><button type="button" class="b2 pt" data-a="multiTout">${ch.length && ch.length === l.length ? 'Aucun' : 'Tous'}</button>${poub ? `<button type="button" class="b1 pt" data-a="multiRemet"${ch.length ? '' : ' disabled'}>Remettre</button>` : `<button type="button" class="b1 pt" data-a="multiClasse"${ch.length && ch.every(m => m.box === 'moi' && m.dossier !== 'drafts') ? '' : ' disabled'}>Classer</button><button type="button" class="b3 pt" data-a="multiSuppr" aria-label="Supprimer" title="Supprimer"${ch.length ? '' : ' disabled'}>${ic('corbeille', 18)}</button>`}<button type="button" class="b2 pt" data-a="multi" aria-label="Terminer la sélection" title="Terminer la sélection">${ic('fermer', 18)}</button></span>` : `<span class="wrap"><button type="button" class="b2 pt" data-a="poubelle">${poub ? 'Quitter la corbeille' : ic('corbeille', 18) + 'Corbeille'}</button>${l.length ? '<button type="button" class="b2 pt" data-a="multi">Sélectionner</button>' : ''}</span>`);
+  peins('choix', ch ? `<b>${ch.length ? pluriel(ch.length, 'choisi', 'choisis') : 'Touchez les emails'}</b><span class="wrap"><button type="button" class="b2 pt" data-a="multiTout">${ch.length && ch.length === l.length ? 'Aucun' : 'Tous'}</button>${poub ? `<button type="button" class="b1 pt" data-a="multiRemet"${ch.length ? '' : ' disabled'}>Remettre</button>` : `<button type="button" class="b1 pt" data-a="multiClasse"${ch.length && ch.every(m => m.box === 'moi' && m.dossier !== 'drafts') ? '' : ' disabled'}>Classer</button><button type="button" class="b3 pt" data-a="multiSuppr" aria-label="Supprimer" title="Supprimer"${ch.length ? '' : ' disabled'}>${ic('corbeille', 18)}</button>`}<button type="button" class="b2 pt" data-a="multi" aria-label="Terminer la sélection" title="Terminer la sélection">${ic('fermer', 18)}</button></span>` : `<span class="wrap"><button type="button" class="b2 pt" data-a="poubelle">${poub ? 'Quitter la corbeille' : ic('corbeille', 18) + 'Corbeille'}</button>${l.length ? '<button type="button" class="b2 pt" data-a="multi">Sélectionner</button>' : ''}</span>${programmes().length ? `<button type="button" class="b2 pt" data-a="progVoir" aria-label="${pluriel(programmes().length, 'envoi programmé', 'envois programmés')}" title="Envois programmés">${ic('horloge', 18)}${programmes().length}</button>` : ''}`);
   $('#choix').className = ch ? 'actif' : '';
   peins('liste', l.map(m => { const k = cleBox(m), c = ch && S.multi.has(k); return `<div class="ln"><span class="fond" aria-hidden="true"><span class="fc">${ic('ranger', 22)}${m.box === 'moi' ? esc(propose(m) || 'Classer') : 'Archiver'}</span><span class="fs">${ic('corbeille', 22)}Supprimer</span></span><button type="button" class="mi${k === S.sel && !ch || c ? ' on' : ''}${m.lu ? '' : ' nl'}" data-a="msg" data-v="${esc(k)}"${ch ? ` aria-pressed="${!!c}"` : ''}><span class="av${c ? ' pris' : ch ? ' libre' : ''}">${ch ? (c ? ic('coche', 18) : '') : esc(initiales(m.qui.replace(/^À /, '')))}</span><span class="g"><span class="entre"><b>${esc(m.qui)}</b><span class="mut">${court(m.date)}</span></span><span class="su">${m.lu ? '' : '<span class="sr">Non lu. </span>'}${esc(m.sujet)}</span><span class="mut">${esc(m.boite)}${m.box !== 'moi' && m.dossier === 'inbox' ? ' · ' + esc(m.resp ? nomDe(m.resp) : 'Non attribué') : ''}</span><span class="wrap ta">${etiq(m)}${m.cats.filter(c => CATS.includes(c)).map(c => tag(c, 'gry')).join('')}</span></span></button></div>`; }).join('') + (l.length ? '' : `<p class="mut vide">${S.charge || S.lectP ? 'Lecture des messages…' : poub ? 'La corbeille est vide.' : 'Aucun message ici.'}</p>`) + (plus ? '<div class="vide"><button type="button" class="b2" data-a="plus">Charger des messages plus anciens</button></div>' : ''));
   const m = courant();
@@ -371,12 +375,12 @@ function rendMessages() {
     const r = nettoie(c.html, c.images); monte($('#feuille'), r.html);
     $('#alertes').innerHTML = (r.trompeurs.length ? `<div class="avis mal"><span><b>Lien trompeur.</b> Un lien affiche « ${esc(r.trompeurs[0][0])} » mais mène à « ${esc(r.trompeurs[0][1])} ». Ne cliquez pas si vous ne connaissez pas l'expéditeur.</span></div>` : '') + (r.bloquees ? `<p class="mut">${pluriel(r.bloquees, 'image distante bloquée', 'images distantes bloquées')} pour protéger votre vie privée.${m.lien ? ` <a href="${esc(window.GUARD.safeHref(m.lien))}" target="_blank" rel="noopener noreferrer">Voir dans Outlook</a>` : ''}</p>` : '');
   }
-  peins('actions', c && !c.panne ? `<div class="wrap">${m.dossier === 'deleteditems' ? '<button type="button" class="b1" data-a="remet">Remettre en place</button>' : ''}<button type="button" class="${m.dossier === 'deleteditems' ? 'b2' : 'b1'}" data-a="repondre">Répondre</button>${c.a.length + c.cc.length > 1 ? '<button type="button" class="b2" data-a="repondreTous">Répondre à tous</button>' : ''}<button type="button" class="b2" data-a="transferer">Transférer</button>${m.box === 'moi' && ['inbox', 'autre', 'archive'].includes(m.dossier) ? (m.dossier === 'inbox' && propose(m) ? `<button type="button" class="b2" data-a="classeIci">${ic('ranger', 18)}Classer : ${esc(propose(m))}</button>` : '') + `<button type="button" class="b2" data-a="classeAutre">${m.dossier !== 'inbox' ? 'Changer de dossier' : propose(m) ? 'Autre dossier' : 'Traité et classer'}</button>` : ''}${m.dossier === 'inbox' || m.dossier === 'autre' ? `${m.dossier === 'autre' ? '<button type="button" class="b2" data-a="enReception">Remettre en réception</button>' : m.box !== 'moi' ? '<button type="button" class="b2" data-a="archiver">Archiver</button>' : ''}<button type="button" class="b2" data-a="nonlu">Marquer non lu</button>` : m.dossier === 'archive' ? '<button type="button" class="b2" data-a="desarchiver">Remettre en réception</button>' : ''}${m.dossier === 'deleteditems' ? '' : '<button type="button" class="b3" data-a="supprimer">Supprimer</button>' + (m.box === 'moi' && m.dossier !== 'sentitems' && externe(m.de.email) && !estEcarte(m.de.email) ? '<button type="button" class="b3" data-a="ecarter">Toujours à la corbeille</button>' : '')}</div>` : '');
+  peins('actions', c && !c.panne ? `<div class="wrap">${m.dossier === 'deleteditems' ? '<button type="button" class="b1" data-a="remet">Remettre en place</button>' : ''}<button type="button" class="${m.dossier === 'deleteditems' ? 'b2' : 'b1'}" data-a="repondre">Répondre</button>${c.a.length + c.cc.length > 1 ? '<button type="button" class="b2" data-a="repondreTous">Répondre à tous</button>' : ''}<button type="button" class="b2" data-a="transferer">Transférer</button>${m.dossier !== 'deleteditems' && m.dossier !== 'sentitems' && propose(m) === 'Finances et contrats' ? `<button type="button" class="b2" data-a="facture">${ic('messages', 18)}Transmettre la facture</button>` : ''}${m.box === 'moi' && ['inbox', 'autre', 'archive'].includes(m.dossier) ? (m.dossier === 'inbox' && propose(m) ? `<button type="button" class="b2" data-a="classeIci">${ic('ranger', 18)}Classer : ${esc(propose(m))}</button>` : '') + `<button type="button" class="b2" data-a="classeAutre">${m.dossier !== 'inbox' ? 'Changer de dossier' : propose(m) ? 'Autre dossier' : 'Traité et classer'}</button>` : ''}${m.dossier === 'inbox' || m.dossier === 'autre' ? `${m.dossier === 'autre' ? '<button type="button" class="b2" data-a="enReception">Remettre en réception</button>' : m.box !== 'moi' ? '<button type="button" class="b2" data-a="archiver">Archiver</button>' : ''}<button type="button" class="b2" data-a="nonlu">Marquer non lu</button>` : m.dossier === 'archive' ? '<button type="button" class="b2" data-a="desarchiver">Remettre en réception</button>' : ''}${m.dossier === 'deleteditems' ? '' : '<button type="button" class="b3" data-a="supprimer">Supprimer</button>' + (m.box === 'moi' && m.dossier !== 'sentitems' && externe(m.de.email) && !estEcarte(m.de.email) ? '<button type="button" class="b3" data-a="ecarter">Toujours à la corbeille</button>' : '')}</div>` : '');
   const tl = (S.proj || []).flatMap(p => (p.data.taches || []).filter(t => t.mail && t.mail.box === m.box && t.mail.cle === m.cle).map(t => [p.key, t]));
   const pl = S.com ? S.com.publications.filter(p => p.mail && p.mail.box === m.box && p.mail.cle === m.cle) : [];
   const ayants = S.acces.personnes.filter(p => p.acces === 'admin' || (p.boites || []).includes(m.box));
   peins('cote', `<div class="ct"><button type="button" class="b2 tolk" data-a="cote">Revenir au message</button>
-  ${(S.proj || []).length || redige() || S.etatA === 'ok' ? `<section><h2>En faire quelque chose</h2>${(S.proj || []).length ? `<button type="button" class="b1 g0" data-a="tacheMsg">${ic('tache', 18)}Créer une tâche</button>` : ''}${redige() ? `<button type="button" class="b2 g0" data-a="pubMsg">${ic('com', 18)}Préparer une publication</button>` : ''}${S.etatA === 'ok' ? `<button type="button" class="b2 g0" data-a="rdvMsg">${ic('agenda', 18)}Créer un rendez-vous</button>` : ''}${m.box !== 'moi' && ayants.length > 1 ? `<button type="button" class="b2 g0" data-a="confie">${ic('messages', 18)}Confier à un collègue</button>` : ''}</section>` : ''}
+  ${m.dossier !== 'deleteditems' ? `<section><h2>En faire quelque chose</h2>${(S.proj || []).length ? `<button type="button" class="b1 g0" data-a="tacheMsg">${ic('tache', 18)}Créer une tâche</button>` : ''}${redige() ? `<button type="button" class="b2 g0" data-a="pubMsg">${ic('com', 18)}Préparer une publication</button>` : ''}${S.etatA === 'ok' ? `<button type="button" class="b2 g0" data-a="rdvMsg">${ic('agenda', 18)}Créer un rendez-vous</button>` : ''}${m.dossier !== 'sentitems' ? `<button type="button" class="b2 g0" data-a="facture">${ic('messages', 18)}Transmettre comme facture</button>` : ''}${m.box !== 'moi' && ayants.length > 1 ? `<button type="button" class="b2 g0" data-a="confie">${ic('messages', 18)}Confier à un collègue</button>` : ''}</section>` : ''}
   ${tl.length + pl.length ? `<section><h2>Créé depuis ce message</h2>${tl.map(([k, t]) => `<button type="button" class="b2 g0" data-a="projet" data-v="${k}">Tâche : ${esc(t.titre)}</button>`).join('')}${pl.map(p => `<button type="button" class="b2 g0" data-a="pub" data-v="${p.id}">Publication : ${esc(p.titre)}</button>`).join('')}</section>` : ''}
   ${m.f.conf ? `<section class="note"><b>${esc(m.f.conf.nom)} a confié cet email à ${esc(nomDe(m.f.conf.a))}</b>${m.f.conf.c ? `<span>${texteHtml(m.f.conf.c)}</span>` : ''}<span class="mut">${m.f.conf.fait ? 'Traité par ' + esc(m.f.conf.fait.par) + ' le ' + court(m.f.conf.fait.le) : m.f.conf.avant ? 'À faire avant le ' + court(m.f.conf.avant) : ''}</span></section>` : ''}
   <section><h2>Suivi</h2><div class="wrap">${chips(Object.entries(ST), m.st, 'st')}<button type="button" class="chip rouge${m.f.urgent ? ' on' : ''}" aria-pressed="${!!m.f.urgent}" data-a="urgent">Urgent</button></div>
@@ -477,6 +481,50 @@ const demandeOui = (titre, texte, ok) => new Promise(r => { let v = false; const
 const champ = (id, l, v = '', o = {}) => `<label for="${id}">${l}</label>${o.t === 'texte' ? `<textarea id="${id}" rows="${o.n || 6}" maxlength="${o.max || 15000}">${esc(v)}</textarea>` : o.o ? `<select id="${id}">${o.o.map(([a, b]) => `<option value="${esc(a)}"${a === v ? ' selected' : ''}>${esc(b)}</option>`).join('')}</select>` : `<input id="${id}" type="${o.t || 'text'}" value="${esc(v)}" maxlength="${o.max || 300}"${o.ph ? ` placeholder="${esc(o.ph)}"` : ''}${o.liste ? ` list="${o.liste}" autocomplete="off"` : ''}>`}`;
 const val = (d, id) => d.querySelector('#' + id).value.trim();
 
+/* Envois programmés : la liste est personnelle, l'envoi lui-même est fait par Exchange */
+const programmes = () => ((S.suivi.moi || {}).programmes || {}).l || [];
+const changeProg = async fn => { S.suivi.moi = S.suivi.moi || {}; S.suivi.moi.programmes = await K.ecrisSuivi(MOI, 'programmes', f => { f.l = fn(f.l || []).slice(0, 100); }); };
+const dateH = q => { const d = new Date(q); return long(d) + ' à ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); };
+const prochain = j => { const d = new Date(); d.setDate(d.getDate() + (j === 'demain' ? 1 : ((8 - d.getDay()) % 7) || 7)); d.setHours(8, 0, 0, 0); return d; };
+const pourChamp = d => new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+// Dix minutes après l'heure prévue, on vérifie que l'email est bien parti
+async function controleProg() {
+  const l = programmes().filter(x => Date.now() - new Date(x.quand) > 6e5); if (!l.length) return; const finis = [], bloques = [];
+  for (const x of l) { const b = boite(x.box); if (!b) { finis.push(x.id); continue; } try { if (await K.etatProgramme(b, x.id) === 'attend') bloques.push(x); else finis.push(x.id); } catch (e) { /* revu au prochain lancement */ } }
+  if (finis.length) await changeProg(p => p.filter(x => !finis.includes(x.id))).catch(() => {});
+  if (bloques.length) { S.bloques = bloques.map(x => x.id); dit(pluriel(bloques.length, 'envoi programmé n\'est pas parti.', 'envois programmés ne sont pas partis.'), { mal: 1, fait: () => voirProg(), nom: 'Voir' }); } rend();
+}
+function voirProg() {
+  const l = programmes().slice().sort((a, b) => a.quand < b.quand ? -1 : 1);
+  const d = fenetre(`<h2>Envois programmés</h2>${l.map(x => `<div class="note imp"><b>${esc(x.sujet)}</b><span class="mut">À ${esc(x.a)}<br>${esc(dateH(x.quand))}</span>${(S.bloques || []).includes(x.id) ? tag('Pas parti', 'red') : ''}<span class="wrap"><button type="button" class="b2" data-g="${esc(x.id)}">Annuler et reprendre</button></span></div>`).join('') || '<p class="mut">Aucun envoi programmé.</p>'}<div class="wrap fin"><button type="button" class="b2" data-x>Fermer</button></div>`);
+  d.querySelectorAll('[data-g]').forEach(b => { b.onclick = async () => {
+    const x = l.find(y => y.id === b.dataset.g), bt = boite(x.box); b.disabled = true;
+    try {
+      const z = await K.annuleProgramme(bt, x.id); await changeProg(p => p.filter(y => y.id !== x.id)); d.close();
+      if (z.parti) { dit('Cet email est déjà parti ou n\'est plus dans Outlook.', { mal: 1 }); rend(); return; }
+      dit('Envoi annulé.'); rend(); if (z.copie) reprend({ id: z.copie, box: x.box, sujet: x.sujet }); else redaction({ box: x.box, a: x.a, sujet: x.sujet, texte: x.texte || '' });
+    } catch (e) { b.disabled = false; err(d, 'L\'annulation n\'a pas abouti, l\'envoi reste prévu. ' + erreur(e)); }
+  }; });
+}
+
+/* Facture transmise en un geste */
+function formFacture(m) {
+  const c = (S.suivi.moi || {}).facture || {}, t = m.f.transmis;
+  const d = fenetre(`<h2>Transmettre la facture</h2><p><b>${esc(m.sujet)}</b><br><span class="mut">${esc(m.qui)}, ${court(m.date)}</span></p>${t ? `<div class="avis">Déjà transmise à ${esc(t.a)} le ${court(t.le)}.</div>` : ''}<datalist id="connus2">${S.acces.personnes.filter(p => p.email !== S.moi.email).map(p => `<option value="${esc(p.email)}">${esc(p.nom)}</option>`).join('')}</datalist>${champ('fa', 'À', c.a || '', { liste: 'connus2', max: 200, ph: 'nom@exemple.fr' })}${champ('fx', 'Message', c.t || 'Bonjour,\n\nVoici une facture à traiter.\n\nMerci,', { t: 'texte', n: 5, max: 3000 })}<p class="mut">L'email d'origine et ses pièces jointes sont joints.${m.box === 'moi' ? ' Il sera ensuite classé dans « Finances et contrats ».' : ''} L'adresse et le message sont retenus pour la prochaine fois.</p>${fin2('Transmettre')}`, { ok: async () => {
+    const a = val(d, 'fa').toLowerCase(), x = val(d, 'fx'); if (!adresseOk(a)) return err(d, 'Indiquez une adresse email valide.');
+    if (c.a !== a || c.t !== x) { S.suivi.moi = S.suivi.moi || {}; S.suivi.moi.facture = await K.ecrisSuivi(MOI, 'facture', f => { f.a = a; f.t = x; }); }
+    const sg = sigDe(m.box), cid = 'signature-' + uid() + '@assdca', so = signatures().find(y => y.id === sg), sh = sg === 'moi' ? rendSig(maSig(), 'cid:' + cid) : so ? rendAsso(so, 'cid:' + cid) : '', ig = sg === 'moi' ? imgSig(maSig()) : so ? S.logo : '';
+    const e = { mode: 'transferer', ref: m.id, brouillon: null, fichiers: [], a: [a], cc: [], sujet: 'TR : ' + m.sujet, texte: x, image: imageOk(ig) ? { cid, data: ig } : null, html: `<div style="font-family:'Open Sans',Arial,sans-serif;font-size:11pt">${texteHtml(x)}${sh ? '<br><br>' + sh : ''}</div>` };
+    differe(async () => {
+      try { await K.envoie(boite(m.box), e); } catch (z) { dit('La facture n\'est pas partie. ' + erreur(z), { mal: 1 }); return; }
+      await suit(m, f => { f.transmis = { a, le: today() }; f.st = 'traite'; f.urgent = false; f.notes = [...(f.notes || []), { par: S.moi.nom, le: new Date().toISOString(), t: 'Facture transmise à ' + a + '.' }]; }).catch(() => {});
+      if (m.box === 'moi' && ['inbox', 'archive', 'autre'].includes(m.dossier) && propose2(m)) await classer([m], () => 'Finances et contrats'); else rend();
+      dit(DEMO ? 'Envoi simulé : facture transmise.' : 'Facture transmise à ' + a + '.'); setTimeout(() => litBoite(boite(m.box)), DEMO ? 0 : 2500);
+    }, () => formFacture(m));
+  } });
+}
+const propose2 = m => { const d = (S.dossiers.moi || []).find(x => x.haut && x.court === 'Finances et contrats'); return !(m.dossier === 'autre' && d && d.id === m.parent); };
+
 /* Envoi différé : quelques secondes pour se raviser */
 let attend = null, envois = 0;
 // Application quittée pendant le délai : le message part tout de suite au lieu d'être perdu
@@ -509,7 +557,8 @@ function redaction(o) {
   ${champ('eg', 'Signature', o.brouillon && /^(de|from)\s*:/im.test(o.texte || '') ? '' : sigDe(box0), { o: [['', 'Aucune'], ...(maSig() ? [['moi', 'Ma signature']] : []), ...signatures().map(s => [s.id, s.nom])] })}<div class="apercu" id="ep"></div>
   <label for="ef">Pièces jointes, 20 Mo au plus par fichier</label><input id="ef" type="file" multiple><div class="wrap" id="el"></div>${fixe && e.mode !== 'nouveau' ? '<p class="mut">Le message d\'origine est ajouté sous votre texte.</p>' : ''}
   ${apres ? `${champ('er', 'L\'email reçu, après l\'envoi', o.apres ? o.apres.q : prop ? 'classe' : 'laisse', { o: [['classe', 'Classer'], ['attente', 'Classer, mais j\'attends une réponse'], ['laisse', 'Laisser en réception']] })}<div id="erd">${champ('er2', 'Dossier', o.apres ? o.apres.d : prop || CATS[0], { o: CATS.map(c => [c, c]) })}</div>` : ''}
-  <div class="wrap fin"><button type="submit" class="b1">Envoyer</button><button type="button" class="b2" id="eq">Garder en brouillon</button><button type="button" class="b2" data-x>Fermer</button></div>`, {
+  ${champ('en', 'Quand', o.quand ? 'choix' : '', { o: [['', 'Maintenant'], ['demain', 'Demain à 8 h'], ['lundi', 'Lundi à 8 h'], ['choix', 'Choisir la date et l\'heure']] })}<input type="datetime-local" id="enh" aria-label="Date et heure de l'envoi" value="${pourChamp(prochain('demain'))}" hidden>
+  <div class="wrap fin"><button type="submit" class="b1" id="ev">Envoyer</button><button type="button" class="b2" id="eq">Garder en brouillon</button><button type="button" class="b2" data-x>Fermer</button></div>`, {
     large: 1, ecrit: 1,
     sortie: async () => { if (modifie() && !await demandeOui('Fermer sans garder ?', 'Ce que vous avez écrit sera perdu.', 'Ne pas garder')) return; libere(); d.close(); },
     ok: async () => {
@@ -518,18 +567,28 @@ function redaction(o) {
       if (mauvais.length) return err(d, 'Adresse à corriger : ' + mauvais.join(', '));
       if (!x.sujet) return err(d, 'Indiquez un objet.');
       if (!x.texte && e.mode !== 'transferer') return err(d, 'Écrivez votre message.');
-      if (!await demandeOui('Envoyer ce message ?', `À ${[...x.a, ...x.cc].join(', ')}, depuis ${x.b.nom}${x.b.adresse ? ' (' + x.b.adresse + ')' : ''}.${e.fichiers.length ? ' ' + pluriel(e.fichiers.length, 'pièce jointe', 'pièces jointes') + '.' : ''}`, 'Envoyer')) return false;
+      const qd = val(d, 'en'), quand = !qd ? null : qd === 'choix' ? new Date(val(d, 'enh')) : prochain(qd);
+      if (quand && (isNaN(quand) || quand - Date.now() < 3e5)) return err(d, 'Choisissez une heure dans plus de cinq minutes.'); if (quand && quand - Date.now() > 366 * 864e5) return err(d, 'Choisissez une date dans l\'année.');
+      if (!await demandeOui(quand ? 'Programmer cet envoi ?' : 'Envoyer ce message ?', `${quand ? 'Départ ' + dateH(quand) + '. ' : ''}À ${[...x.a, ...x.cc].join(', ')}, depuis ${x.b.nom}${x.b.adresse ? ' (' + x.b.adresse + ')' : ''}.${e.fichiers.length ? ' ' + pluriel(e.fichiers.length, 'pièce jointe', 'pièces jointes') + '.' : ''}`, quand ? 'Programmer' : 'Envoyer')) return false;
       const reprendre = msg => redaction(Object.assign({}, o, { brouillon: e.brouillon || null, mode: e.mode, box: x.b.id, a: val0.a, cc: val0.cc, sujet: x.sujet, texte: x.texte, fichiers: fs, sig: val0.sig, apres: val0.apres, erreur: msg, imageFaite: e.imageFaite, cite: e.cite, cid }));
       const val0 = { a: val(d, 'ea'), cc: val(d, 'ec'), sig: val(d, 'eg'), apres: apres ? { q: val(d, 'er'), d: val(d, 'er2') } : null }, fs = e.fichiers.slice();
       Object.assign(e, x);
+      const suite = async mot => {
+        if (o.ref && e.mode.startsWith('repondre')) await suit(o.ref, f => { f.st = 'traite'; f.urgent = false; delete f.rep; }).catch(() => dit(mot + ', mais son suivi n\'a pas pu être mis à jour.', { mal: 1 }));
+        rend(); if (val0.apres && val0.apres.q !== 'laisse') await classer([o.ref], () => val0.apres.d, { attente: val0.apres.q === 'attente' }).catch(z => dit(mot + ', mais l\'email reçu n\'a pas pu être classé. ' + erreur(z), { mal: 1 }));
+      };
+      if (quand) {
+        const id = await K.programme(x.b, e, quand.toISOString());
+        await changeProg(l => [{ id, box: x.b.id, a: x.a.join(' ; ').slice(0, 300), sujet: x.sujet, quand: quand.toISOString(), texte: x.texte.slice(0, 8000) }, ...l]).catch(() => dit('Envoi programmé, mais il n\'apparaîtra pas dans la liste. Vous le trouverez dans Outlook.', { mal: 1 }));
+        await suite('Envoi programmé'); dit('Envoi programmé, ' + dateH(quand) + '.', { fait: () => voirProg(), nom: 'Voir' }); return true;
+      }
       differe(async () => {
         try { await K.envoie(x.b, e); } catch (z) { fs.splice(0, fs.length, ...e.fichiers); reprendre('Le message n\'est pas parti. ' + erreur(z)); return; }
-        if (o.ref && e.mode.startsWith('repondre')) await suit(o.ref, f => { f.st = 'traite'; f.urgent = false; delete f.rep; }).catch(() => dit('Message envoyé, mais son suivi n\'a pas pu être mis à jour.', { mal: 1 }));
-        dit(DEMO ? 'Envoi simulé : aucun email n\'est parti.' : 'Message envoyé.'); setTimeout(() => litBoite(x.b), DEMO ? 0 : 2500); rend();
-        if (val0.apres && val0.apres.q !== 'laisse') await classer([o.ref], () => val0.apres.d, { attente: val0.apres.q === 'attente' }).catch(z => dit('Message envoyé, mais l\'email reçu n\'a pas pu être classé. ' + erreur(z), { mal: 1 }));
+        dit(DEMO ? 'Envoi simulé : aucun email n\'est parti.' : 'Message envoyé.'); setTimeout(() => litBoite(x.b), DEMO ? 0 : 2500); await suite('Message envoyé');
       }, () => reprendre());
     }
   });
+  const en = d.querySelector('#en'), enV = () => { d.querySelector('#enh').hidden = en.value !== 'choix'; d.querySelector('#ev').textContent = en.value ? 'Programmer' : 'Envoyer'; }; en.onchange = enV; enV();
   const er = d.querySelector('#er'), erV = () => { if (er) d.querySelector('#erd').hidden = er.value === 'laisse'; }; if (er) er.onchange = erV; erV();
   const t0 = val(d, 'et');
   const cid = o.cid || 'signature-' + uid() + '@assdca', sigHtml = src => { const v = val(d, 'eg'), s = signatures().find(x => x.id === v); return v === 'moi' ? rendSig(maSig(), src) : s ? rendAsso(s, src) : ''; };
@@ -883,6 +942,7 @@ const A = {
   classeAutre: () => { const m = courant(); return choisit([m]).then(c => c && classer([m], () => c.nom, c)); },
   multiClasse: () => { const l = vus().filter(m => S.multi.has(cleBox(m))); return l.length && choisit(l).then(c => { if (!c) return; S.multi = null; return classer(c.nom ? l : l.filter(propose), c.nom ? () => c.nom : propose, c); }); },
   enReception: () => { const m = courant(); return transfere([m], { vers: () => 'inbox', un: 'Email remis en réception', des: 'emails remis en réception' }).then(() => litBoite(boite(m.box))); },
+  progVoir: () => voirProg(), facture: () => formFacture(courant()),
   ecarter: () => { const m = courant(); formEcarte(m.de.email, m.de.nom); }, ecarteAdd: (v, el) => formEcarte(v, el.dataset.n), ecarteFin: v => fais(() => changeEcartes(l => l.filter(x => x !== v)), 'Cet expéditeur n\'est plus écarté.'), propVoir: () => litProp(),
   archVoir: () => litArch(), archLance: v => lanceArch(v), archRemet: () => remetArch(), archOuvre: v => { S.arch.ouv = S.arch.ouv === v ? '' : v; S.arch.max = 40; rend(); }, archPlus: () => { S.arch.max += 60; rend(); },
   planVoir: () => litPlan(), planLance: () => lancePlan(), triVoir: () => litTri(), triLance: () => lanceTri(),
