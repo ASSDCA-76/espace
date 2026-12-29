@@ -116,8 +116,9 @@ function vReunions() {
   if (S.arg.startsWith('r-')) return vReunion(S.arg.slice(2));
   const o = ['decisions', 'echeances'].includes(S.arg) ? S.arg : 'liste', na = alertes().length;
   const B = { liste: ['reunionNew', 'Nouvelle réunion'], decisions: ['decision', 'Ajouter une décision'], echeances: ['ech', 'Ajouter une échéance'] }[o];
-  return `<header class="tete"><div><h1>Réunions et échéances</h1><p class="mut">Partagé avec les personnes à qui cet écran est ouvert.</p></div><button type="button" class="b1" data-a="${B[0]}" data-v="">${ic('plus', 18)}${B[1]}</button></header>
-  <div class="sx esp">${chips([['liste', 'Réunions'], ['decisions', `Décisions (${S.bu.decisions.length})`], ['echeances', `Échéances${na ? ` (${na} à surveiller)` : ''}`]], o, 'ongR')}</div>${{ liste: vListeR, decisions: vDecisions, echeances: vEcheances }[o]()}`;
+  const T = { liste: 'Réunions', decisions: 'Décisions', echeances: 'Échéances' }[o];
+  return `<header class="tete"><div><h1>${T}</h1><p class="mut">${o === 'echeances' && na ? pluriel(na, 'échéance à surveiller', 'échéances à surveiller') + '. ' : ''}Partagé avec les personnes à qui cet écran est ouvert.</p></div><button type="button" class="b1" data-a="${B[0]}" data-v="">${ic('plus', 18)}${B[1]}</button></header>
+  ${{ liste: vListeR, decisions: vDecisions, echeances: vEcheances }[o]()}`;
 }
 function vListeR() {
   const l = S.bu.reunions, av = l.filter(r => r.statut !== 'close').sort((a, b) => a.date < b.date ? -1 : 1), ap = l.filter(r => r.statut === 'close').sort((a, b) => a.date < b.date ? 1 : -1);
@@ -209,9 +210,9 @@ async function distant() {
 function vChercher() {
   const q = S.gq.trim(), l = q.length > 1 ? local(q) : [], ap = q ? LIENS().filter(x => contient(q, x[0])) : [], r = S.gr && S.gr.q === q ? S.gr : null;
   const lg = x => `<button type="button" class="li" data-a="${x.a}" data-v="${esc(x.v)}"><span class="ico t-blu">${ic(x.i)}</span><span class="g"><b>${esc(x.t)}</b><span class="mut">${esc(x.s)}</span></span></button>`;
-  return `<header class="tete"><h1>Chercher partout</h1></header><form data-bf="gq"><label class="sr" for="gq">Chercher</label><input id="gq" class="gq" type="search" autocomplete="off" data-bi="gq" placeholder="Une personne, un email, un document, une décision…" value="${esc(S.gq)}"></form>
+  return `<header class="tete"><div><h1>Chercher partout</h1><p class="mut">${q ? 'Résultats pour « ' + esc(q) + ' »' : 'Écrivez en haut une personne, un email, un document ou une décision.'}</p></div></header>
   ${ap.length ? `<div class="wrap esp">${ap.map(x => lien('Ouvrir ' + x[0], x[1], 'b1')).join('')}</div>` : ''}
-  ${!q ? `<h2 class="esp">Ouvrir</h2><div class="wrap">${LIENS().map(x => lien(...x)).join('')}</div><p class="mut esp">Sur ordinateur, Ctrl + K ouvre cette page depuis n'importe où.</p>` : `
+  ${!q ? `<h2 class="esp">Ouvrir</h2><div class="wrap">${LIENS().map(x => lien(...x)).join('')}</div><p class="mut esp">Sur ordinateur, Ctrl + K place le curseur dans la recherche.</p>` : `
   ${l.length ? `<section class="card esp"><div class="ch"><h2>Dans l'Espace</h2></div>${l.map(lg).join('')}</section>` : ''}
   ${q.length < 3 ? '<p class="mut vide">Tapez au moins trois lettres pour chercher aussi dans les emails et les documents.</p>' : `<div class="moit esp"><section class="card"><div class="ch"><h2>Emails</h2></div>${r ? r.mails.map(m => `<button type="button" class="li" data-a="gmsg" data-v="${esc(c.cleBox(m))}"><span class="g"><b>${esc(m.sujet)}</b><span class="mut">${esc(c.decore(m).qui)}, ${date(m.date.slice(0, 10))}</span></span></button>`).join('') || `<p class="mut vide">${esc(r.panne || 'Aucun email.')}</p>` : '<p class="mut vide">Recherche…</p>'}</section>
   <section class="card"><div class="ch"><h2>Documents</h2></div>${r ? r.docs.map(x => `<a class="li" href="${esc(G.safeHref(x.lien))}" target="_blank" rel="noopener noreferrer"><span class="g"><b>${esc(x.nom)}</b><span class="mut">${esc(x.ou)}${x.date ? ', ' + date(x.date.slice(0, 10)) : ''}</span></span></a>`).join('') || `<p class="mut vide">${esc(r.panneD || 'Aucun document.')}</p>` : '<p class="mut vide">Recherche…</p>'}</section></div>`}
@@ -258,14 +259,13 @@ function vGens() {
 }
 
 /* ---------- Toutes les pages (téléphone) ---------- */
-const vTout = vs => `<h1>Tout l'Espace</h1><div class="grille esp">${vs.map(v => `<a class="card pc" href="#${v[0]}"><span class="wrap"><span class="ico t-blu">${ic(v[0])}</span><b class="tt">${v[1]}</b>${v[3] ? tag(String(v[3]), 'red') : ''}</span></a>`).join('')}</div><div class="wrap esp"><button type="button" class="b1" data-a="noter">Noter vite</button><button type="button" class="b2" data-a="actualise">Actualiser</button><button type="button" class="b2" data-a="logout">Se déconnecter</button></div>`;
 
 /* ---------- Actions ---------- */
 const ouvre = (m) => { c.ferme(); S.trouve = [m]; S.cherche = m.sujet; va('messages'); setTimeout(() => c.ouvreMessage(c.decore(m)), 30); };
 const laNote = v => perso('notes').find(n => n.id === v) || { t: '' };
 const courte = t => t.split('\n')[0].slice(0, 200);
 const actions = {
-  noter: () => { const d = fenetre(`<h2>Noter vite</h2>${champ('nn', 'Votre note', '', { t: 'texte', n: 4, max: 2000 })}<p class="mut">Visible par vous seul, dans Ma journée.</p>${fin2('Noter')}`, { ok: async () => await note(val(d, 'nn')) || err(d, 'Écrivez votre note.') }); d.querySelector('#nn').focus(); },
+  noter: () => { const d = fenetre(`<h2>Noter vite</h2>${champ('nn', 'Votre note', '', { t: 'texte', n: 4, max: 2000 })}<p class="mut">Visible par vous seul, dans l\'accueil.</p>${fin2('Noter')}`, { ok: async () => await note(val(d, 'nn')) || err(d, 'Écrivez votre note.') }); d.querySelector('#nn').focus(); },
   noteVoir: v => { const n = laNote(v); fenetre(`<h2>Note du ${court(n.le)}</h2><p>${texteHtml(n.t)}</p><div class="wrap fin"><button type="button" class="b2" data-x>Fermer</button></div>`); },
   noteTache: v => { const n = laNote(v); c.formTache('', null, { titre: courte(n.t), note: n.t.length > 200 || n.t.includes('\n') ? n.t : '', ap: () => oteNote(v) }); },
   noteMail: v => c.redaction({ texte: laNote(v).t }), noteAttente: v => formEng('', { quoi: laNote(v).t.slice(0, 500), ap: () => oteNote(v) }),
@@ -290,24 +290,24 @@ const actions = {
 };
 document.addEventListener('input', e => {
   const k = e.target.dataset && e.target.dataset.bi; if (!k) return; const v = e.target.value;
-  if (k === 'gq') { S.gq = v; clearTimeout(tempo); tempo = setTimeout(distant, 600); rend(); } else if (k === 'pq') { S.pq = v; rend(); } else { brou[k] = v; if (k === 'dq') rend(); }
+  if (k === 'gq') { S.gq = v; clearTimeout(tempo); tempo = setTimeout(distant, 600); if (S.vue === 'chercher') rend(); else va('chercher'); } else if (k === 'pq') { S.pq = v; rend(); } else { brou[k] = v; if (k === 'dq') rend(); }
 });
 document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.bc === 'notes') setTimeout(() => fais(gardeNotes), 400); /* après le clic en cours, sinon il serait perdu */ });
 document.addEventListener('submit', async e => {
   const k = e.target.dataset && e.target.dataset.bf; if (!k) return; e.preventDefault(); if (e.target._en) return; e.target._en = 1;
   try {
-    if (k === 'gq') { clearTimeout(tempo); distant(); }
+    if (k === 'gq') { clearTimeout(tempo); if (S.vue !== 'chercher') va('chercher'); distant(); }
     if (k === 'note' && await fais(() => note(brou.nv || ''))) { brou.nv = ''; rend(); }
     if (k === 'point') { const t = (brou.np || '').trim(); if (t && await fais(() => surReunion(cour().id, r => { r.points.push({ id: uid(), t: t.slice(0, 300), notes: '', fait: false }); }, 'a ajouté un point'))) { brou.np = ''; rend(); const n = document.getElementById('np'); if (n) n.focus(); } }
     if (k === 'teams') { const cle = S.arg, b = 't' + cle, t = (brou[b] || '').trim(), ch = chatDe(cle); if (t && ch && await fais(() => K.chatEnvoie(ch.id, t))) { brou[b] = ''; dit(DEMO ? 'Envoi simulé dans Teams.' : 'Message envoyé dans Teams.'); await litChat(cle); } }
   } finally { e.target._en = 0; }
 });
-document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && S.pers && !document.querySelector('dialog[open]')) { e.preventDefault(); va('chercher'); } });
+document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && S.pers && !document.querySelector('dialog[open]')) { e.preventDefault(); if (S.vue === 'chercher') document.getElementById('gq').select(); else va('chercher'); } });
 // Fil Teams ouvert : relu toutes les 20 secondes
 setInterval(() => { if (!DEMO && S.vue === 'gens' && S.arg && !document.hidden && S.etatT === 'ok' && chatDe(S.arg)) litChat(S.arg); }, 20000);
 function arrive() { if (S.vue === 'gens' && S.arg && S.pers) litFil(S.arg); if (S.vue === 'chercher') setTimeout(() => { const n = document.getElementById('gq'); if (n) n.focus(); }, 30); gardeNotes().catch(x => dit(erreur(x), { mal: 1 })); }
 const sale = () => !!(S.bu && S.bu.reunions.some(r => r.points.some(p => brou['n' + p.id] != null && brou['n' + p.id] !== p.notes)));
 const vide = () => { Object.keys(brou).forEach(k => delete brou[k]); Object.assign(S, { bu: null, buT: null, etatB: '', gq: '', gr: null, pq: '', fil: {}, teams: null, etatT: '', tmsg: {} }); };
-return { peut, lit, pourJour, vNotes, vAttentes, vReunions, vChercher, vGens, vTout, actions, arrive, sale, garde: gardeNotes, vide, alertes, nDois: () => attentes().dois.filter(x => x.avant && x.avant < today()).length };
+return { peut, lit, pourJour, vNotes, vAttentes, vReunions, vChercher, vGens, actions, arrive, sale, garde: gardeNotes, vide, alertes, nDois: () => attentes().dois.filter(x => x.avant && x.avant < today()).length };
 };
 })();
