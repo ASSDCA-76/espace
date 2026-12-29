@@ -494,7 +494,7 @@ let fen = null;
 function fenetre(html, o = {}) {
   const d = document.createElement('dialog'); d.className = 'dlg' + (o.large ? ' large' : ''); d.innerHTML = `<form method="dialog" novalidate>${html}</form>`;
   document.body.appendChild(d); const av = fen; fen = d; d._o = o;
-  d.addEventListener('close', () => { d.remove(); fen = av; });
+  d.addEventListener('close', () => { d.remove(); if (fen === d) fen = av && av.isConnected && av.open ? av : null; });
   d.addEventListener('cancel', e => { if (o.sortie) { e.preventDefault(); o.sortie(); } });
   d.querySelector('form').addEventListener('submit', async e => { e.preventDefault(); if (!o.ok || d._en) return; d._en = 1; const b = [...d.querySelectorAll('button')]; b.forEach(x => { x.disabled = true; }); let r; try { r = await o.ok(d); } catch (x) { err(d, erreur(x)); r = false; } d._en = 0; b.forEach(x => { x.disabled = false; }); if (r !== false && d.open) d.close(); rend(); });
   d.addEventListener('click', e => { const b = e.target.closest('[data-x]'); if (b) { if (o.sortie) o.sortie(); else d.close(); } });
@@ -1041,6 +1041,7 @@ async function formRetour(id) {
 }
 /* Contrôle des partages : compare SharePoint à la liste des personnes approuvées */
 async function voirPartages() {
+  await new Promise(r => setTimeout(r, 60)); // la fenêtre précédente finit de se fermer
   dit('Lecture des partages…'); const o = await K.partages(), connu = e => S.acces.personnes.find(p => p.email === e), N = { '': 'le dossier « Application Espace »' }, nom = f => N[f] || f;
   const par = new Map(); Object.entries(o).forEach(([f, l]) => l.forEach(p => { const k = p.email || '#' + p.nom, x = par.get(k) || Object.assign({}, p, { lit: [], mod: [], retirable: false }); (p.ecrit ? x.mod : x.lit).push(f); if (f && !p.herite && !p.proprio && !p.lien) x.retirable = true; par.set(k, x); }));
   const l = [...par.values()], quoi = x => [x.mod.length && 'Peut modifier ' + [...new Set(x.mod)].map(nom).join(', '), x.lit.length && 'Peut lire ' + [...new Set(x.lit)].map(nom).join(', ')].filter(Boolean).join('. ') + '.';

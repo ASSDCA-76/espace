@@ -129,7 +129,7 @@ class Srv:
         if re.match(r'/attachments/\d+$',a): return s.rep(r,x['_a'][int(a.split('/')[-1])])
         if a=='/attachments/0/$value': return r.fulfill(status=200,headers={'Access-Control-Allow-Origin':'*'},body=b'PDF')
         if a=='/attachments/createUploadSession': return s.rep(r,{'uploadUrl':'https://outlook.office.com/up?authtoken=z'},201)
-        if a=='/send' and any(v['id']=='SystemTime 0x3FEF' and v['value']>'2026-12-29T23' for v in x.get('singleValueExtendedProperties',[])): x['isDraft']=False; s.prog=getattr(s,'prog',[])+[x]; return s.rep(r,None,202)
+        if a=='/send' and any(v['id']=='SystemTime 0x3FEF' and v['value']>'2026-12-29T19' for v in x.get('singleValueExtendedProperties',[])): x['isDraft']=False; s.prog=getattr(s,'prog',[])+[x]; return s.rep(r,None,202)
         if a=='/send': x['_f']='sentitems'; x['isDraft']=False; s.sent.append((b,x)); return s.rep(r,None,202)
         E(400,p)
 errs=[]
