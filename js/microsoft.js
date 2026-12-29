@@ -242,6 +242,12 @@ const M = {
   },
   async creeDossier(b, nom) { return (await this.m(b, '/mailFolders', { method: 'POST', headers: J, body: JSON.stringify({ displayName: nom }) })).id; },
   async contenu(b, id) { const l = []; for (let u = `/mailFolders/${encodeURIComponent(id)}/messages?$top=500&$select=id`; u;) { const r = await this.m(b, u); l.push(...r.value.map(x => x.id)); u = r['@odata.nextLink']; } return l; },
+  // Tous les emails d'un dossier, sans leur contenu
+  async leger(b, dossier, max, suivi) {
+    const l = []; let u = `/mailFolders/${dossier}/messages?$top=250&$select=id,subject,from,receivedDateTime,isRead,categories,internetMessageId&$orderby=receivedDateTime%20desc`;
+    while (u && l.length < max) { const r = await this.m(b, u); l.push(...r.value.map(x => ({ id: x.id, cle: x.internetMessageId || x.id, sujet: x.subject || '(sans objet)', de: gens([x.from || {}])[0], date: x.receivedDateTime, lu: x.isRead, cats: window.CLASSEMENT.neuf(x.categories) }))); u = r['@odata.nextLink']; if (suivi) suivi(l.length); }
+    return l.slice(0, max);
+  },
   // Relu juste avant : un dossier qui contient encore un email ou un sous-dossier n'est jamais supprimé
   async oteDossier(b, id) {
     const c = `/mailFolders/${encodeURIComponent(id)}`, f = await this.m(b, c + '?$select=id,childFolderCount,totalItemCount', { vide: true }); if (!f) return true;

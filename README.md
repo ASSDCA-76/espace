@@ -35,3 +35,7 @@ Le bouton « Corbeille » de Messages ouvre les éléments supprimés d'Outlook.
 ## Version 13
 
 Huit dossiers Outlook servent aussi de catégories (`CLASSEMENT` dans `js/outils.js`). La page « Dossiers Outlook » range les anciens dossiers et trie la réception, après accord. Un email se classe par bouton, par glissement à droite ou après une réponse.
+
+## Version 14
+
+Échéances : « Coller une liste » ajoute plusieurs dates après vérification. « Expéditeurs écartés » met à la corbeille les emails des expéditeurs choisis, à la lecture de la boîte. « Dossiers Outlook » trie aussi l'Archive, par groupes.

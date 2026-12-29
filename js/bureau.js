@@ -130,9 +130,26 @@ function vDecisions() {
   const q = brou.dq || '', l = S.bu.decisions.filter(d => contient(q, d.texte, d.inst, d.sujet)).sort((a, b) => a.date < b.date ? 1 : -1);
   return `<label class="sr" for="dq">Chercher une décision</label><input id="dq" type="search" data-bi="dq" placeholder="Chercher une décision" value="${esc(q)}"><section class="card esp">${l.map(d => `<button type="button" class="li" data-a="decision" data-v="${d.id}"><span class="g"><b>${esc(d.texte)}</b><span class="mut">${esc(d.inst)}, ${date(d.date)}${d.sujet ? ' · ' + esc(d.sujet) : ''}</span></span>${d.fin ? tag('N\'est plus en vigueur', 'gry') : ''}</button>`).join('') || `<p class="mut vide">${q ? 'Aucune décision trouvée.' : 'Les décisions prises en réunion se rangent ici toutes seules. Vous pouvez aussi ajouter les plus anciennes.'}</p>`}</section>`;
 }
+const dateFr = t => { const m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec((t || '').trim()); if (!m) return ''; const d = `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`, x = new Date(d + 'T12:00'); return !isNaN(x) && x.getDate() === +m[1] ? d : ''; };
+// Une échéance par ligne : intitulé ; type ; date ; rappel en jours ; note
+function formImport() {
+  const d = fenetre(`<h2>Coller une liste d'échéances</h2><p class="mut">Une par ligne : intitulé ; type ; date (jj/mm/aaaa) ; rappel en jours ; note. Vous vérifierez tout avant l'enregistrement.</p>${champ('hi', 'Liste', '', { t: 'texte', n: 9, max: 20000 })}${fin2('Vérifier')}`, { ok: () => {
+    const faux = [], l = val(d, 'hi').split('\n').map(x => x.trim()).filter(Boolean).map((x, i) => { const [titre, type, dt, r, ...n] = x.split(';').map(y => y.trim()), q = dateFr(dt); if (!titre || !q) { faux.push(i + 1); return null; } return { titre: titre.slice(0, 200), type: TYPES.includes(type) ? type : 'Autre', date: q, rappel: RAPPEL.some(y => y[0] === r) ? r : '60', note: n.join(' ; ').slice(0, 1000) }; }).filter(Boolean);
+    if (faux.length) return err(d, 'Intitulé ou date à corriger, ligne ' + faux.join(', ') + '.'); if (!l.length) return err(d, 'Collez au moins une ligne.');
+    setTimeout(() => verifie(l), 0);
+  } });
+}
+function verifie(l) {
+  const la = t => S.bu.echeances.find(e => plat(e.titre) === plat(t));
+  const d = fenetre(`<h2>${pluriel(l.length, 'échéance à vérifier', 'échéances à vérifier')}</h2><p class="mut">Décochez ce que vous ne voulez pas, corrigez les dates si besoin.</p>${l.map((e, i) => `<div class="note imp"><label class="case"><input type="checkbox" id="i${i}"${la(e.titre) ? '' : ' checked'}><b>${esc(e.titre)}</b></label><span class="mut">${esc(e.type)}${e.note ? '. ' + esc(e.note) : ''}${la(e.titre) ? '. Déjà enregistrée.' : ''}</span><span class="wrap"><input type="date" id="j${i}" value="${e.date}" aria-label="Date de fin, ${esc(e.titre)}">${etatE(e)}</span></div>`).join('')}${champ('hr', 'Responsable', S.moi.email, { o: [['', 'Tout le monde'], ...quiB().map(p => [p.email, p.nom])] })}${fin2('Enregistrer')}`, { large: 1, ok: async () => {
+    const x = l.map((e, i) => Object.assign({}, e, { oui: d.querySelector('#i' + i).checked, date: val(d, 'j' + i) })).filter(e => e.oui); if (!x.length) return err(d, 'Cochez au moins une échéance.'); if (x.some(e => !e.date)) return err(d, 'Il manque une date.');
+    sain(...x.flatMap(e => [e.titre, e.note])); const resp = val(d, 'hr');
+    await change(b => x.forEach(e => { const y = b.echeances.find(z => plat(z.titre) === plat(e.titre)), v = { titre: e.titre, type: e.type, date: e.date, rappel: e.rappel, note: e.note, resp }; if (y) { if (y.date !== e.date) y.passees = [y.date, ...(y.passees || [])].slice(0, 12); Object.assign(y, v); } else b.echeances.push(Object.assign({ id: uid(), lien: '' }, v)); }), `a ajouté ${pluriel(x.length, 'échéance', 'échéances')} depuis une liste`); dit(pluriel(x.length, 'échéance enregistrée.', 'échéances enregistrées.'));
+  } });
+}
 function vEcheances() {
   const l = S.bu.echeances.slice().sort((a, b) => (!!a.clos - !!b.clos) || (a.date < b.date ? -1 : 1));
-  return `<section class="card">${l.map(e => `<button type="button" class="li" data-a="ech" data-v="${e.id}"><span class="g"><b>${esc(e.titre)}</b><span class="mut">${esc(e.type)}, ${date(e.date)}${e.resp ? ', ' + esc(c.nomDe(e.resp)) : ''}</span></span>${etatE(e)}</button>`).join('') || '<p class="mut vide">Ajoutez vos conventions, assurances et agréments. L\'Espace vous prévient avant la date.</p>'}</section>`;
+  return `<div class="wrap esp0"><button type="button" class="b2" data-a="echImport">Coller une liste</button></div><section class="card">${l.map(e => `<button type="button" class="li" data-a="ech" data-v="${e.id}"><span class="g"><b>${esc(e.titre)}</b><span class="mut">${esc(e.type)}, ${date(e.date)}${e.resp ? ', ' + esc(c.nomDe(e.resp)) : ''}</span></span>${etatE(e)}</button>`).join('') || '<p class="mut vide">Ajoutez vos conventions, assurances et agréments. L\'Espace vous prévient avant la date.</p>'}</section>`;
 }
 const quiB = () => S.acces.personnes.filter(p => p.acces === 'admin' || p.bureau);
 function formEch(id) {
@@ -274,7 +291,7 @@ const actions = {
   eng: v => formEng(v), engFait: v => fais(() => changePerso('engagements', l => { const e = l.find(x => x.id === v); if (e) e.fait = today(); }), 'C\'est noté.'),
   relance: (v, el) => c.redaction({ a: v, sujet: 'Relance : ' + el.dataset.q, texte: `Bonjour,\n\nJe reviens vers vous au sujet de : ${el.dataset.q}.\n\nPouvez-vous me dire où vous en êtes ?\n\nMerci d'avance,` }),
   sansAttente: v => { const m = c.tous('sentitems').find(x => c.cleBox(x) === v); return m && fais(() => c.suit(m, f => { f.st = 'traite'; }), 'Retiré de la liste.'); },
-  ongR: v => va('reunions', v === 'liste' ? '' : v), ech: v => S.bu && formEch(v), decision: v => S.bu && formDec(v), reunionNew: () => formReunion(), reunionMod: v => formReunion(v), reunion: v => { c.ferme(); va('reunions', 'r-' + v); },
+  ongR: v => va('reunions', v === 'liste' ? '' : v), ech: v => S.bu && formEch(v), echImport: () => S.bu && formImport(), decision: v => S.bu && formDec(v), reunionNew: () => formReunion(), reunionMod: v => formReunion(v), reunion: v => { c.ferme(); va('reunions', 'r-' + v); },
   rst: async v => { const r = cour(); if (v === 'close') { const n = r.points.filter(p => !p.fait).length; if (n && !await demandeOui('Terminer la réunion ?', `${pluriel(n, 'point n\'est pas traité', 'points ne sont pas traités')}. Vous pourrez les reprendre à la prochaine réunion.`, 'Terminer')) return; } await fais(async () => { await gardeNotes(); await surReunion(r.id, x => { x.statut = v; }, `a ${v === 'close' ? 'terminé' : 'ouvert'} la réunion « ${r.titre} »`); }); if (v === 'close') actions.rcr(); },
   rpt: v => fais(async () => { await gardeNotes(); await surReunion(cour().id, r => { const p = r.points.find(x => x.id === v); p.fait = !p.fait; }, 'a avancé dans l\'ordre du jour'); }),
   rmonte: v => fais(() => surReunion(cour().id, r => { const i = r.points.findIndex(x => x.id === v); if (i > 0) r.points.splice(i - 1, 0, r.points.splice(i, 1)[0]); }, 'a changé l\'ordre du jour')),
