@@ -86,6 +86,7 @@ function attentes() {
       if (m.box === 'moi' && m.f.st !== 'traite' && a && j <= addDays(today(), -3) && j >= addDays(today(), -45) && m.apercu.includes('?') && !l.some(y => y.conv === m.conv && y.date > m.date)) doit.push(Object.assign(b, { qui: a.nom || a.email, email: a.email, ou: 'Votre question du ' + court(m.date) + ', sans réponse', avant: '', sq: 1 }));
       return;
     }
+    if (m.st === 'attente' && l.some(y => y.conv && y.conv === m.conv && y.dossier === 'inbox' && y.date > m.date)) return; // la réponse est arrivée
     if (m.st === 'attente') doit.push(Object.assign(b, { qui: m.qui, email: m.de.email, ou: 'Email en attente, ' + m.boite, avant: m.f.rel || '' }));
     else if (m.st === 'atraiter' && (m.tard || m.urgent)) dois.push(Object.assign(b, { qui: m.qui, ou: 'Réponse à un email, ' + m.boite, avant: '', vieux: m.date.slice(0, 10) }));
   });

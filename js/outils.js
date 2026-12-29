@@ -100,6 +100,13 @@ const plat = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '
 window.O = { carte, classique, plat, lignes, commun, signe, imageOk, esc, today, addDays, court, long, uid, initiales, clone, taille, adresses, adresseOk, texteHtml, pluriel, nettoie, monte, parseD, isoDay };
 })();
 
+/* Les huit dossiers, qui servent aussi de catégories, et la reprise des anciennes catégories */
+window.CLASSEMENT = {
+  noms: ['Gouvernance', 'Sécurité civile', 'Solidarité - ESS', 'École et formation', 'Administration - RH', 'Finances et contrats', 'Partenaires et communication', 'Numérique'],
+  avant: { 'Bénévoles': 'Administration - RH', 'DPS': 'Sécurité civile', 'Les Solidaires': 'Solidarité - ESS', 'Cadets': 'École et formation', 'Partenaires et mairies': 'Partenaires et communication', 'Presse': 'Partenaires et communication', 'Administratif': 'Finances et contrats' },
+  neuf: l => [...new Set((l || []).map(c => window.CLASSEMENT.avant[c] || c))]
+};
+
 /* Hauteur réellement visible. Sur certains Android, l'application installée reçoit une hauteur qui oublie
    la barre d'état : le menu du bas se retrouve alors hors de l'écran. */
 (function () {

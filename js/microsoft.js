@@ -195,7 +195,7 @@ const M = {
     for (const n of ['deleteditems', 'junkemail', 'drafts']) { const f = await this.m(b, `/mailFolders/${n}?$select=id`, { vide: true }); if (f) hors.add(f.id); }
     const env = ((await this.m(b, '/mailFolders/sentitems?$select=id', { vide: true })) || {}).id, moi = (b.adresse || this.email).toLowerCase(), out = [];
     let u = `/messages?$filter=${encodeURIComponent('receivedDateTime ge ' + depuis + 'T00:00:00Z')}&$select=conversationId,receivedDateTime,from,categories,parentFolderId,internetMessageId&$orderby=receivedDateTime%20desc&$top=250`;
-    for (let i = 0; u && i < 16; i++) { const r = await this.m(b, u); for (const x of r.value) if (!hors.has(x.parentFolderId)) out.push({ conv: x.conversationId, date: x.receivedDateTime, envoye: x.parentFolderId === env || (gens([x.from || {}])[0].email === moi), cats: x.categories || [], cle: x.internetMessageId }); u = r['@odata.nextLink']; }
+    for (let i = 0; u && i < 16; i++) { const r = await this.m(b, u); for (const x of r.value) if (!hors.has(x.parentFolderId)) out.push({ conv: x.conversationId, date: x.receivedDateTime, envoye: x.parentFolderId === env || (gens([x.from || {}])[0].email === moi), cats: window.CLASSEMENT.neuf(x.categories), cle: x.internetMessageId }); u = r['@odata.nextLink']; }
     return { l: out, tronque: !!u };
   },
 
@@ -206,7 +206,7 @@ const M = {
     const f = gens([x.from || {}])[0];
     if (dossier === 'tous') dossier = x.isDraft ? 'drafts' : x.parentFolderId && x.parentFolderId === (this.connus[b.id] || {}).inbox ? 'inbox' : f.email && f.email === (b.adresse || this.email || '').toLowerCase() ? 'sentitems' : 'autre';
     else if (!['inbox', 'sentitems', 'drafts', 'archive', 'deleteditems'].includes(dossier)) dossier = 'autre';
-    return { id: x.id, parent: x.parentFolderId || '', cle: x.internetMessageId || x.id, box: b.id, dossier, brouillon: !!x.isDraft, de: f, a: gens(x.toRecipients), sujet: x.subject || '(sans objet)', date: dossier === 'drafts' ? x.lastModifiedDateTime : (dossier === 'sentitems' ? x.sentDateTime : x.receivedDateTime) || x.receivedDateTime, lu: x.isRead, pj: x.hasAttachments, conv: x.conversationId, apercu: x.bodyPreview || '', cats: x.categories || [], lien: x.webLink || '' };
+    return { id: x.id, parent: x.parentFolderId || '', cle: x.internetMessageId || x.id, box: b.id, dossier, brouillon: !!x.isDraft, de: f, a: gens(x.toRecipients), sujet: x.subject || '(sans objet)', date: dossier === 'drafts' ? x.lastModifiedDateTime : (dossier === 'sentitems' ? x.sentDateTime : x.receivedDateTime) || x.receivedDateTime, lu: x.isRead, pj: x.hasAttachments, conv: x.conversationId, apercu: x.bodyPreview || '', cats: window.CLASSEMENT.neuf(x.categories), lien: x.webLink || '' };
   },
   async liste(b, dossier, o = {}) {
     let u = o.suite;
@@ -217,22 +217,36 @@ const M = {
     return { items: r.value.filter(x => !this.suiviDir[b.id] || x.parentFolderId !== this.suiviDir[b.id]).map(x => this.forme(b, x, dossier)), suite: r['@odata.nextLink'] || null };
   },
   // Dossiers rangés dans Outlook, sous-dossiers compris
-  async dossiers(b) {
+  async dossiers(b, sys) {
     const S = '$top=200&$select=id,displayName,childFolderCount,totalItemCount', out = [];
-    // La corbeille a sa propre entrée, avec la remise en place : elle ne figure pas parmi les dossiers, quelle que soit la langue
-    const poub = ((await this.m(b, '/mailFolders/deleteditems?$select=id', { vide: true })) || {}).id;
-    const deja = /^(bo[iî]te de r[ée]ception|inbox|[ée]l[ée]ments envoy[ée]s|sent items|brouillons|drafts|archives?|bo[iî]te d.envoi|outbox|historique des conversations|conversation history)$/i;
-    const lis = async (u, avant, n) => {
-      const r = await this.m(b, u);
-      for (const f of r.value) {
-        if (f.displayName === DOSSIER_SUIVI || (!n && (f.id === poub || /^([ée]l[ée]ments supprim[ée]s|deleted items)$/i.test(f.displayName)))) continue;
-        const connu = !n && deja.test(f.displayName), nom = connu ? '' : avant + f.displayName;
-        if (nom && f.totalItemCount) out.push({ id: f.id, nom });
-        if (f.childFolderCount && n < 4) await lis(`/mailFolders/${encodeURIComponent(f.id)}/childFolders?${S}`, nom ? nom + ' / ' : '', n + 1);
+    // Les dossiers d'Outlook lui-même sont reconnus par leur identité, pas par leur nom : il reste souvent d'anciens dossiers qui portent le même
+    const noms = ['deleteditems', 'sentitems', 'drafts', 'archive', 'outbox', 'junkemail', ...(sys ? ['conversationhistory', 'syncissues', 'conflicts', 'localfailures', 'serverfailures', 'clutter', 'scheduled', 'searchfolders'] : [])];
+    const lus = []; for (const n of ['inbox', ...noms]) lus.push(await this.m(b, `/mailFolders/${n}?$select=id`, { vide: true }).catch(e => { if (e.code === 400) return null; throw e; }));
+    const [boite, ...x] = lus;
+    if (!boite || !x[0]) throw { msg: 'La liste des dossiers Outlook est incomplète. Réessayez.' };
+    const hors = new Set(x.filter(Boolean).map(f => f.id));
+    const lis = async (u, avant, n, pere) => {
+      for (let v = u; v;) {
+        const r = await this.m(b, v);
+        for (const f of r.value) {
+          if (f.displayName === DOSSIER_SUIVI || hors.has(f.id) || (!n && /^(historique des conversations|conversation history|probl[eè]mes de synchronisation|sync issues|flux rss|rss feeds|contacts?\b.*)$/i.test(f.displayName))) continue;
+          const rec = f.id === boite.id, nom = rec ? '' : avant + f.displayName;
+          if (!rec) out.push({ id: f.id, nom, court: f.displayName, n: f.totalItemCount || 0, pere, haut: !n });
+          if (f.childFolderCount && n < 9) await lis(`/mailFolders/${encodeURIComponent(f.id)}/childFolders?${S}`, nom ? nom + ' / ' : '', n + 1, rec ? '' : f.id);
+        }
+        v = r['@odata.nextLink'];
       }
     };
-    await lis('/mailFolders?' + S, '', 0);
-    return out.sort((x, y) => x.nom.localeCompare(y.nom, 'fr'));
+    await lis('/mailFolders?' + S, '', 0, '');
+    return out.sort((p, q) => p.nom.localeCompare(q.nom, 'fr'));
+  },
+  async creeDossier(b, nom) { return (await this.m(b, '/mailFolders', { method: 'POST', headers: J, body: JSON.stringify({ displayName: nom }) })).id; },
+  async contenu(b, id) { const l = []; for (let u = `/mailFolders/${encodeURIComponent(id)}/messages?$top=500&$select=id`; u;) { const r = await this.m(b, u); l.push(...r.value.map(x => x.id)); u = r['@odata.nextLink']; } return l; },
+  // Relu juste avant : un dossier qui contient encore un email ou un sous-dossier n'est jamais supprimé
+  async oteDossier(b, id) {
+    const c = `/mailFolders/${encodeURIComponent(id)}`, f = await this.m(b, c + '?$select=id,childFolderCount,totalItemCount', { vide: true }); if (!f) return true;
+    if (f.childFolderCount || f.totalItemCount) return false;
+    await this.m(b, c, { method: 'DELETE', vide: true }); return true;
   },
   async ouvre(b, id) {
     const x = await this.m(b, `/messages/${encodeURIComponent(id)}?$select=body,toRecipients,ccRecipients,replyTo,subject,from,internetMessageId,webLink,isDraft`);

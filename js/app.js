@@ -2,12 +2,12 @@
 (function () {
 'use strict';
 const { esc, today, addDays, court, long, uid, initiales, clone, taille, adresses, adresseOk, texteHtml, pluriel, nettoie, monte, lignes, commun, signe, imageOk, carte, classique, plat } = window.O;
-const CFG = window.APP_CONFIG || {}, DEMO = !CFG.clientId, K = DEMO ? window.DEMO : window.MICROSOFT, VERSION = 12;
+const CFG = window.APP_CONFIG || {}, DEMO = !CFG.clientId, K = DEMO ? window.DEMO : window.MICROSOFT, VERSION = 13;
 const $ = s => document.querySelector(s);
 
 /* ---------- Référentiels ---------- */
 const ST = { atraiter: 'À traiter', attente: 'En attente', traite: 'Traité' };
-const CATS = ['Bénévoles', 'DPS', 'Les Solidaires', 'Cadets', 'Partenaires et mairies', 'Presse', 'Administratif'];
+const CATS = window.CLASSEMENT.noms;
 const FILTRES = { tout: 'Boîte de réception', suivre: 'À suivre', urgent: 'Urgents', libre: 'Non attribués', tard: 'Sans réponse depuis plus de 3 jours', relance: 'À relancer', confie: 'Confiés par moi', traite: 'Traités', sentitems: 'Envoyés', drafts: 'Brouillons', archive: 'Archivés', deleteditems: 'Corbeille (éléments supprimés)' };
 const DOSS = ['sentitems', 'drafts', 'archive', 'deleteditems'];
 const TST = { afaire: 'À faire', encours: 'En cours', attente: 'En attente', avalider: 'À valider', termine: 'Terminé' };
@@ -15,9 +15,18 @@ const PST = { idee: 'Idée', redac: 'En rédaction', revoir: 'À revoir', valid:
 const CANAUX = { facebook: 'Facebook', instagram: 'Instagram', tiktok: 'TikTok', linkedin: 'LinkedIn', site: 'Site web', email: 'E-mail', presse: 'Presse', radio: 'Radio', affiche: 'Affiche' };
 const SIGN = [{ id: 'assdca', nom: 'ASSDCA', texte: '{moi}\nASSDCA, Association de Sauvetage et de Secourisme Dieppe Côte d\'Albâtre\n8 rue Léon Rogé, 76200 Dieppe\nSecourir, Aider, Protéger' }, { id: 'solidaires', nom: 'Les Solidaires', texte: '{moi}\nLes Solidaires by ASSDCA\nL\'Écosse Solidaire, 8 rue Léon Rogé, Dieppe\nLes Trouvailles de Valentin, 15 rue Valentin Feldman, Dieppe' }, { id: 'cadets', nom: 'Les Cadets de l\'ASSDCA', texte: '{moi}\nLes Cadets de l\'ASSDCA\nEnsemble aujourd\'hui, s\'engager demain' }];
 const MODELES = [{ nom: 'Accusé de réception', texte: 'Bonjour {nom},\n\nNous avons bien reçu votre message. Nous revenons vers vous rapidement.\n\nCordialement,' }, { nom: 'Devenir bénévole', texte: 'Bonjour {nom},\n\nMerci de votre intérêt pour l\'ASSDCA. Un responsable va vous contacter pour échanger sur vos envies et vos disponibilités.\n\nCordialement,' }, { nom: 'Demande de DPS', texte: 'Bonjour {nom},\n\nPour étudier votre demande de poste de secours, pouvez-vous nous préciser le lieu, les horaires et le nombre de personnes attendues ?\n\nCordialement,' }, { nom: 'Don d\'objets', texte: 'Bonjour {nom},\n\nMerci pour votre proposition de don. Pouvez-vous nous envoyer une photo et votre commune, afin d\'organiser la suite ?\n\nBien à vous,' }];
-const REGLES = { 'Bénévoles': 'bénévole, bénévolat, jeveuxaider, service civique, candidature', 'DPS': 'dps, poste de secours, dispositif prévisionnel, secouristes', 'Les Solidaires': 'boutique, meubles, vêtements, ressourcerie, écosse solidaire, trouvailles de valentin', 'Cadets': 'cadets, école de secourisme', 'Partenaires et mairies': 'mairie, ville de, préfecture, département, agglomération, sdis, subvention', 'Presse': 'presse, journaliste, rédaction, interview, reportage', 'Administratif': 'facture, devis, assurance, urssaf, banque, attestation, contrat' };
+const REGLES = {
+  'Gouvernance': 'conseil d\'administration, membre du ca, ca du, assemblée générale, cap 2031, commission éthique, comex, convocation, statuts, jep',
+  'Sécurité civile': 'dps, poste de secours, postes de secours, dispositif prévisionnel, secouriste, préfecture, sdis, siracedpc, orsec, ars, vpsp, vpsp01d, vpsp02d, contrôle technique, main courante, sainte-barbe, ste barbe, sécurité civile, trail, cdsc76',
+  'Solidarité - ESS': 'boutique, meuble, vêtement, ressourcerie, écosse solidaire, trouvailles de valentin, les solidaires, solidarité',
+  'École et formation': 'cadet, école de secourisme, formation, sst, fosst, pse, psc, supports pédagogiques, secours canin',
+  'Administration - RH': 'bénévole, bénévolat, jeveuxaider, candidature, adhésion, démission, cotisation, congé, absence, salaire, urssaf, asp, activité partielle, service civique, tig, spip, ressources humaines',
+  'Finances et contrats': 'facture, devis, loyer, assurance, sinistre, banque, virement, attestation, contrat, subvention, receipt, invoice, note de frais',
+  'Partenaires et communication': 'mairie, ville de, petit-caux, département, agglomération, partenaire, presse, journaliste, interview, reportage, invitation, canva, réseaux sociaux, communication',
+  'Numérique': 'microsoft, github, helpdesk, solidatech, mot de passe, password, verification code, sécurité applications, informatique, meta'
+};
 const DOCS = ['Conventions', 'Réunions', 'Livrables', 'Divers'];
-const IC = { actions: 'M4 5h16v14H4zM8 12l3 3 5-6', corbeille: 'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6', coche: 'M5 12l5 5L20 7', fermer: 'M6 6l12 12M18 6L6 18', asso: 'M3 9l9-6 9 6zM5 9v9M10 9v9M14 9v9M19 9v9M3 21h18', reglages: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4', bas: 'M6 9l6 6 6-6', jour: 'M3 11l9-8 9 8v10h-6v-6H9v6H3z', messages: 'M3 5h18v14H3zM3 7l9 6 9-6', projets: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5', com: 'M3 10v4h4l9 5V5l-9 5zM19 9a4 4 0 0 1 0 6', modeles: 'M6 3h9l4 4v14H6zM9 12h7M9 16h7', acces: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z', tache: 'M4 5h16v14H4zM8 12l3 3 5-6', plus: 'M12 5v14M5 12h14', pj: 'M21 11l-9 9a5 5 0 0 1-7-7l9-9a3.5 3.5 0 0 1 5 5l-9 9a2 2 0 0 1-3-3l8-8', agenda: 'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4', bilan: 'M5 20V10M12 20V4M19 20v-7', chercher: 'M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13M15.5 15.5L21 21', gens: 'M9 4a4 4 0 1 0 0 8a4 4 0 1 0 0-8M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8M18 15c3 .6 4 3 4 6', attentes: 'M4 8h13l-3-3M20 16H7l3 3', reunions: 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5', tout: 'M4 6h16M4 12h16M4 18h16', note: 'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4', sortie: 'M9 21H4V3h5M16 17l5-5-5-5M21 12H9', maj: 'M20 11a8 8 0 1 0-2 6M20 4v7h-7' };
+const IC = { actions: 'M4 5h16v14H4zM8 12l3 3 5-6', corbeille: 'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6', coche: 'M5 12l5 5L20 7', fermer: 'M6 6l12 12M18 6L6 18', ranger: 'M3 6h7l2 3h9v11H3zM12 12v5M9.5 14.5L12 17l2.5-2.5', dossiers: 'M3 6h7l2 3h9v11H3z', asso: 'M3 9l9-6 9 6zM5 9v9M10 9v9M14 9v9M19 9v9M3 21h18', reglages: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4', bas: 'M6 9l6 6 6-6', jour: 'M3 11l9-8 9 8v10h-6v-6H9v6H3z', messages: 'M3 5h18v14H3zM3 7l9 6 9-6', projets: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5', com: 'M3 10v4h4l9 5V5l-9 5zM19 9a4 4 0 0 1 0 6', modeles: 'M6 3h9l4 4v14H6zM9 12h7M9 16h7', acces: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z', tache: 'M4 5h16v14H4zM8 12l3 3 5-6', plus: 'M12 5v14M5 12h14', pj: 'M21 11l-9 9a5 5 0 0 1-7-7l9-9a3.5 3.5 0 0 1 5 5l-9 9a2 2 0 0 1-3-3l8-8', agenda: 'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4', bilan: 'M5 20V10M12 20V4M19 20v-7', chercher: 'M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13M15.5 15.5L21 21', gens: 'M9 4a4 4 0 1 0 0 8a4 4 0 1 0 0-8M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8M18 15c3 .6 4 3 4 6', attentes: 'M4 8h13l-3-3M20 16H7l3 3', reunions: 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5', tout: 'M4 6h16M4 12h16M4 18h16', note: 'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4', sortie: 'M9 21H4V3h5M16 17l5-5-5-5M21 12H9', maj: 'M20 11a8 8 0 1 0-2 6M20 4v7h-7' };
 const ic = (n, t = 20) => `<svg width="${t}" height="${t}" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[n]}"/></svg>`;
 
 /* ---------- État ---------- */
@@ -121,6 +130,7 @@ async function litTout() {
   await Promise.all([...boites().map(b => litBoite(b)), S.pers.projets ? litProjets() : 0, S.pers.com ? litCom() : 0, litAgenda(), BU.lit()]);
   S.charge = false; S.maj = new Date(); rend(); sigAuto();
 }
+const litDossiers = b => K.dossiers(b).then(l => { S.dossiers[b.id] = l; if (b.id === 'moi') S.dosLu = true; rend(); }).catch(() => {});
 async function litBoite(b) {
   try {
     const [r, s, f] = await Promise.all([K.liste(b, 'inbox'), K.liste(b, 'sentitems'), K.lisSuivi(b)]);
@@ -128,16 +138,23 @@ async function litBoite(b) {
     const av = S.listes[b.id] || {}, sv = S.suites[b.id] || {}, joins = (n, d) => { const l = n.items, fin = l.length ? l[l.length - 1].date : ''; const plus = n.suite && fin ? (av[d] || []).filter(x => x.date < fin) : []; return [l.concat(plus), plus.length ? sv[d] : n.suite]; };
     const [i1, i2] = joins(r, 'inbox'), [s1, s2] = joins(s, 'sentitems');
     S.listes[b.id] = Object.assign({}, av, { inbox: i1, sentitems: s1 }); S.suites[b.id] = Object.assign({}, sv, { inbox: i2, sentitems: s2 });
-    if (!S.dossiers[b.id]) { S.dossiers[b.id] = []; K.dossiers(b).then(l => { S.dossiers[b.id] = l; rend(); }).catch(() => {}); } S.suivi[b.id] = f; S.etat[b.id] = 'ok'; classe(b);
+    if (!S.dossiers[b.id]) { S.dossiers[b.id] = []; litDossiers(b); } S.suivi[b.id] = f; S.etat[b.id] = 'ok'; classe(b);
   } catch (e) { S.etat[b.id] = e.code === 'autorisation' ? 'autoriser' : e.code === 403 || e.code === 404 ? 'droit' : 'panne'; S.etatMsg = erreur(e); }
   rend();
 }
 // Classement automatique : seulement les nouveaux messages sans catégorie, jamais ceux qu'une personne a classés elle-même
-const regles = () => Object.assign({}, REGLES, S.acces.regles);
-function devine(m) {
-  const t = ' ' + plat(m.sujet + ' ' + m.de.nom + ' ' + m.de.email).replace(/[^a-z0-9@.]+/g, ' ') + ' '; let mieux = '', n = 0;
-  for (const c of CATS) { const k = (regles()[c] || '').split(',').map(x => plat(x).replace(/[^a-z0-9@.]+/g, ' ').trim()).filter(x => x.length > 2).filter(x => x.includes('@') || x.includes('.') ? t.includes(x) : t.includes(' ' + x + ' ') || t.includes(' ' + x + 's ')).length; if (k > n) { n = k; mieux = c; } }
-  return mieux;
+// Les mots ajoutés sous les anciennes catégories sont repris dans les nouvelles
+const regles = () => { const p = S.acces.regles || {}, r = Object.assign({}, REGLES); for (const [k, n] of Object.entries(window.CLASSEMENT.avant)) if (p[k]) r[n] += ', ' + p[k]; for (const c of CATS) if (p[c] != null) r[c] = p[c]; return r; };
+const compte = t => { const R = regles(); let mieux = '', n = 0; t = ' ' + plat(t).replace(/[^a-z0-9@.]+/g, ' ') + ' '; for (const c of CATS) { const k = R[c].split(',').map(x => plat(x).replace(/[^a-z0-9@.]+/g, ' ').trim()).filter(x => x.length > 2).filter(x => x.includes('@') || x.includes('.') ? t.includes(x) : t.includes(' ' + x + ' ') || t.includes(' ' + x + 's ')).length; if (k > n) { n = k; mieux = c; } } return mieux; };
+const devine = m => compte(m.sujet + ' ' + m.de.nom + ' ' + m.de.email);
+/* Dossier proposé : celui déjà choisi pour cet expéditeur s'il est extérieur, sinon la catégorie, sinon les mots de l'objet */
+const externe = e => !!e && e.split('@')[1] !== S.moi.email.split('@')[1] && !S.acces.boites.some(b => b.adresse === e);
+const habitudes = () => ((S.suivi.moi || {}).habitudes || {}).h || {};
+let memo = new Map(), memoR = null;
+function propose(m) {
+  const h = externe(m.de.email) && habitudes()[m.de.email.toLowerCase()]; if (CATS.includes(h)) return h;
+  const c = m.cats.find(x => CATS.includes(x)); if (c) return c;
+  if (memoR !== S.acces.regles) { memo = new Map(); memoR = S.acces.regles; } if (!memo.has(m.cle)) memo.set(m.cle, devine(m)); return memo.get(m.cle);
 }
 const enClasse = new Set();
 async function classe(b) {
@@ -262,7 +279,7 @@ const GROUPES = () => [
   ['echanges', 'Échanges', 'messages', [['messages', 'Messages', tous().filter(m => m.st === 'atraiter').length], ['gens', 'Personnes et Teams'], ['modeles', 'Modèles de réponse']]],
   ['actions', 'Actions', 'actions', [S.pers.projets && ['projets', 'Projets'], S.pers.com && ['com', 'Communication', S.com ? S.com.publications.filter(peutApprouver).length : 0], ['attentes', 'Qui attend quoi', BU.nDois()]].filter(Boolean)],
   BU.peut() && ['asso', 'Association', 'asso', [['reunions', 'Réunions'], ['reunions-decisions', 'Décisions'], ['reunions-echeances', 'Échéances', BU.alertes().length]]],
-  ['reglages', 'Réglages', 'reglages', [['reglages', 'Signature et classement'], ['bilan', 'Bilan des boîtes'], admin() && ['acces', 'Accès', S.demandes.length]].filter(Boolean)]
+  ['reglages', 'Réglages', 'reglages', [['dossiers', 'Dossiers Outlook'], ['reglages', 'Signature et classement'], ['bilan', 'Bilan des boîtes'], admin() && ['acces', 'Accès', S.demandes.length]].filter(Boolean)]
 ].filter(Boolean);
 const adresse = () => S.vue === 'reunions' && ['decisions', 'echeances'].includes(S.arg) ? 'reunions-' + S.arg : S.vue;
 const etroit = () => window.innerWidth <= 1100;
@@ -284,7 +301,7 @@ function rend() {
   rendPop(gs); const q = $('#gq'), v = S.vue === 'chercher' ? S.gq : ''; if (q.value !== v) q.value = v;
   document.title = (cour ? cour[3].find(p => p[0] === ad)[1] : 'Chercher') + ' · Espace ASSDCA';
   if (S.vue === 'messages') return rendMessages();
-  const html = { jour: vJour, projets: vProjets, com: vCom, chercher: BU.vChercher, gens: BU.vGens, attentes: BU.vAttentes, reunions: BU.vReunions, bilan: vBilan, modeles: vModeles, reglages: vReglages, acces: vAcces }[S.vue]();
+  const html = { jour: vJour, projets: vProjets, com: vCom, chercher: BU.vChercher, gens: BU.vGens, attentes: BU.vAttentes, reunions: BU.vReunions, bilan: vBilan, modeles: vModeles, reglages: vReglages, dossiers: vDossiers, acces: vAcces }[S.vue]();
   const z = $('#zone .pg'), y = z && z.dataset.v === S.vue + S.arg ? z.scrollTop : 0;
   if (peins('zone', `<main class="pg" data-v="${esc(S.vue + S.arg)}">${avis()}${html}</main>`)) $('#zone .pg').scrollTop = y;
 }
@@ -297,8 +314,9 @@ function rendPop(gs) {
 const popFerme = retour => { if (!S.pop) return; const v = S.pop; S.pop = ''; rend(); if (retour) { const b = [...document.querySelectorAll(`[data-a=pop][data-v=${v}]`)].find(x => x.offsetParent); if (b) b.focus(); } };
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.pop) popFerme(true); });
 function avis() {
+  const inst = admin() && S.dosLu && S.etat.moi === 'ok' && ['jour', 'messages'].includes(S.vue) && !CATS.every(c => (S.dossiers.moi || []).some(d => d.haut && d.court === c));
   const a = boites().filter(b => S.etat[b.id] === 'autoriser'), d = boites().filter(b => S.etat[b.id] === 'droit'), p = boites().filter(b => S.etat[b.id] === 'panne');
-  return (a.length ? `<div class="avis">Autorisez l'Espace à lire et envoyer vos emails.<button type="button" class="b1" data-a="autoriser" data-v="${a[0].id === 'moi' ? '' : 'p'}">Autoriser</button></div>` : '')
+  return (inst ? '<div class="avis">Vos huit dossiers sont prêts à être installés.<a class="b1" href="#dossiers">Voir le plan</a></div>' : '') + (a.length ? `<div class="avis">Autorisez l'Espace à lire et envoyer vos emails.<button type="button" class="b1" data-a="autoriser" data-v="${a[0].id === 'moi' ? '' : 'p'}">Autoriser</button></div>` : '')
     + (d.length ? `<div class="avis">Droit Microsoft 365 manquant sur : ${esc(d.map(b => b.nom).join(', '))}. La boîte reste fermée jusqu'à ce qu'un administrateur l'accorde dans Microsoft 365.</div>` : '')
     + (p.length ? `<div class="avis">${esc(p.map(b => b.nom).join(', '))} : lecture impossible. ${esc(S.etatMsg || '')}<button type="button" class="b2" data-a="actualise">Réessayer</button></div>` : '');
 }
@@ -338,12 +356,12 @@ const cible = () => { if (S.filtre.startsWith('f:')) { const [, b, id] = S.filtr
 function rendMessages() {
   if (!$('#liste')) { delete peints.zone; $('#zone').innerHTML = '<main class="mail" id="mail"><section class="ls" aria-label="Liste des messages"><div id="filtres"></div><div id="choix"></div><div id="liste"></div></section><section class="rd" id="lecture" aria-label="Message ouvert"><div id="entete"></div><div id="corps"></div><div id="actions"></div></section><aside class="lk" id="cote" aria-label="Suivi et liens"></aside></main>'; ['filtres', 'choix', 'liste', 'entete', 'actions', 'cote', 'corps'].forEach(k => delete peints[k]); }
   $('#mail').className = 'mail' + (S.op ? ' op' : '') + (S.liens ? ' lkon' : '');
-  peins('filtres', `${avis()}<div class="fl"><div class="entre"><h1>Messages</h1><button type="button" class="b1" data-a="ecrire">${ic('plus', 18)}Nouvel email</button></div><form data-f="cherche"><input id="q" type="search" aria-label="Rechercher un message" placeholder="Rechercher, puis Entrée" value="${esc(S.cherche)}"></form><div class="sx">${chips([['toutes', 'Toutes'], ...boites().map(b => [b.id, b.nom])], S.box, 'box')}</div><div class="deuxs"><select id="filtre" aria-label="Filtrer les messages" data-c="filtre">${Object.entries(FILTRES).map(([k, n]) => `<option value="${k}"${S.filtre === k ? ' selected' : ''}>${n}</option>`).join('')}${boites().filter(b => (S.dossiers[b.id] || []).length && (S.box === 'toutes' || S.box === b.id)).map(b => `<optgroup label="Dossiers Outlook, ${esc(b.nom)}">${S.dossiers[b.id].map(f => { const v = 'f:' + b.id + ':' + f.id; return `<option value="${esc(v)}"${S.filtre === v ? ' selected' : ''}>${esc(f.nom)}</option>`; }).join('')}</optgroup>`).join('')}</select><select id="cat" aria-label="Catégorie" data-c="cat"><option value="">Toutes catégories</option>${CATS.map(c => `<option${S.cat === c ? ' selected' : ''}>${c}</option>`).join('')}</select></div>${S.trouve ? `<div class="entre"><span class="mut">${pluriel(S.trouve.length, 'résultat', 'résultats')} pour « ${esc(S.cherche)} »</span><button type="button" class="b2" data-a="effaceq">Effacer</button></div>` : ''}</div>`);
+  peins('filtres', `${avis()}<div class="fl"><div class="entre"><h1>Messages</h1><button type="button" class="b1" data-a="ecrire">${ic('plus', 18)}Nouvel email</button></div><form data-f="cherche"><input id="q" type="search" aria-label="Rechercher un message" placeholder="Rechercher, puis Entrée" value="${esc(S.cherche)}"></form><div class="sx">${chips([['toutes', 'Toutes'], ...boites().map(b => [b.id, b.nom])], S.box, 'box')}</div><div class="deuxs"><select id="filtre" aria-label="Filtrer les messages" data-c="filtre">${Object.entries(FILTRES).map(([k, n]) => `<option value="${k}"${S.filtre === k ? ' selected' : ''}>${n}</option>`).join('')}${boites().filter(b => (S.dossiers[b.id] || []).length && (S.box === 'toutes' || S.box === b.id)).map(b => `<optgroup label="Dossiers, ${esc(b.nom)}">${[...S.dossiers[b.id].filter(f => f.haut && CATS.includes(f.nom)), ...S.dossiers[b.id].filter(f => f.n && !(f.haut && CATS.includes(f.nom)))].map(f => { const v = 'f:' + b.id + ':' + f.id; return `<option value="${esc(v)}"${S.filtre === v ? ' selected' : ''}>${esc(f.nom)}</option>`; }).join('')}</optgroup>`).join('')}</select><select id="cat" aria-label="Catégorie" data-c="cat"><option value="">Toutes catégories</option>${CATS.map(c => `<option${S.cat === c ? ' selected' : ''}>${c}</option>`).join('')}</select></div>${S.trouve ? `<div class="entre"><span class="mut">${pluriel(S.trouve.length, 'résultat', 'résultats')} pour « ${esc(S.cherche)} »</span><button type="button" class="b2" data-a="effaceq">Effacer</button></div>` : ''}</div>`);
   const l = vus(), [bf, d] = cible(), plus = !S.trouve && boites().some(b => (bf ? b.id === bf : S.box === 'toutes' || S.box === b.id) && (S.suites[b.id] || {})[d]);
   const poub = S.filtre === 'deleteditems' && !S.trouve, ch = S.multi && l.filter(m => S.multi.has(cleBox(m)));
-  peins('choix', ch ? `<b>${ch.length ? pluriel(ch.length, 'choisi', 'choisis') : 'Touchez les emails'}</b><span class="wrap"><button type="button" class="b2 pt" data-a="multiTout">${ch.length && ch.length === l.length ? 'Aucun' : 'Tous'}</button><button type="button" class="${poub ? 'b1' : 'b3'} pt" data-a="${poub ? 'multiRemet' : 'multiSuppr'}"${ch.length ? '' : ' disabled'}>${poub ? 'Remettre' : 'Supprimer'}</button><button type="button" class="b2 pt" data-a="multi" aria-label="Terminer la sélection" title="Terminer la sélection">${ic('fermer', 18)}</button></span>` : `<span class="wrap"><button type="button" class="b2 pt" data-a="poubelle">${poub ? 'Quitter la corbeille' : ic('corbeille', 18) + 'Corbeille'}</button>${l.length ? '<button type="button" class="b2 pt" data-a="multi">Sélectionner</button>' : ''}</span>`);
+  peins('choix', ch ? `<b>${ch.length ? pluriel(ch.length, 'choisi', 'choisis') : 'Touchez les emails'}</b><span class="wrap"><button type="button" class="b2 pt" data-a="multiTout">${ch.length && ch.length === l.length ? 'Aucun' : 'Tous'}</button>${poub ? `<button type="button" class="b1 pt" data-a="multiRemet"${ch.length ? '' : ' disabled'}>Remettre</button>` : `<button type="button" class="b1 pt" data-a="multiClasse"${ch.length && ch.every(m => m.box === 'moi' && m.dossier !== 'drafts') ? '' : ' disabled'}>Classer</button><button type="button" class="b3 pt" data-a="multiSuppr" aria-label="Supprimer" title="Supprimer"${ch.length ? '' : ' disabled'}>${ic('corbeille', 18)}</button>`}<button type="button" class="b2 pt" data-a="multi" aria-label="Terminer la sélection" title="Terminer la sélection">${ic('fermer', 18)}</button></span>` : `<span class="wrap"><button type="button" class="b2 pt" data-a="poubelle">${poub ? 'Quitter la corbeille' : ic('corbeille', 18) + 'Corbeille'}</button>${l.length ? '<button type="button" class="b2 pt" data-a="multi">Sélectionner</button>' : ''}</span>`);
   $('#choix').className = ch ? 'actif' : '';
-  peins('liste', l.map(m => { const k = cleBox(m), c = ch && S.multi.has(k); return `<div class="ln"><span class="fond" aria-hidden="true">${ic('corbeille', 22)}Supprimer</span><button type="button" class="mi${k === S.sel && !ch || c ? ' on' : ''}${m.lu ? '' : ' nl'}" data-a="msg" data-v="${esc(k)}"${ch ? ` aria-pressed="${!!c}"` : ''}><span class="av${c ? ' pris' : ch ? ' libre' : ''}">${ch ? (c ? ic('coche', 18) : '') : esc(initiales(m.qui.replace(/^À /, '')))}</span><span class="g"><span class="entre"><b>${esc(m.qui)}</b><span class="mut">${court(m.date)}</span></span><span class="su">${m.lu ? '' : '<span class="sr">Non lu. </span>'}${esc(m.sujet)}</span><span class="mut">${esc(m.boite)}${m.box !== 'moi' && m.dossier === 'inbox' ? ' · ' + esc(m.resp ? nomDe(m.resp) : 'Non attribué') : ''}</span><span class="wrap ta">${etiq(m)}${m.cats.filter(c => CATS.includes(c)).map(c => tag(c, 'gry')).join('')}</span></span></button></div>`; }).join('') + (l.length ? '' : `<p class="mut vide">${S.charge || S.lectP ? 'Lecture des messages…' : poub ? 'La corbeille est vide.' : 'Aucun message ici.'}</p>`) + (plus ? '<div class="vide"><button type="button" class="b2" data-a="plus">Charger des messages plus anciens</button></div>' : ''));
+  peins('liste', l.map(m => { const k = cleBox(m), c = ch && S.multi.has(k); return `<div class="ln"><span class="fond" aria-hidden="true"><span class="fc">${ic('ranger', 22)}${m.box === 'moi' ? esc(propose(m) || 'Classer') : 'Archiver'}</span><span class="fs">${ic('corbeille', 22)}Supprimer</span></span><button type="button" class="mi${k === S.sel && !ch || c ? ' on' : ''}${m.lu ? '' : ' nl'}" data-a="msg" data-v="${esc(k)}"${ch ? ` aria-pressed="${!!c}"` : ''}><span class="av${c ? ' pris' : ch ? ' libre' : ''}">${ch ? (c ? ic('coche', 18) : '') : esc(initiales(m.qui.replace(/^À /, '')))}</span><span class="g"><span class="entre"><b>${esc(m.qui)}</b><span class="mut">${court(m.date)}</span></span><span class="su">${m.lu ? '' : '<span class="sr">Non lu. </span>'}${esc(m.sujet)}</span><span class="mut">${esc(m.boite)}${m.box !== 'moi' && m.dossier === 'inbox' ? ' · ' + esc(m.resp ? nomDe(m.resp) : 'Non attribué') : ''}</span><span class="wrap ta">${etiq(m)}${m.cats.filter(c => CATS.includes(c)).map(c => tag(c, 'gry')).join('')}</span></span></button></div>`; }).join('') + (l.length ? '' : `<p class="mut vide">${S.charge || S.lectP ? 'Lecture des messages…' : poub ? 'La corbeille est vide.' : 'Aucun message ici.'}</p>`) + (plus ? '<div class="vide"><button type="button" class="b2" data-a="plus">Charger des messages plus anciens</button></div>' : ''));
   const m = courant();
   if (!m) { peins('entete', '<p class="mut vide">Choisissez un message dans la liste.</p>'); peins('actions', ''); peins('cote', ''); peins('corps', ''); return; }
   const c = S.corps[S.sel];
@@ -353,7 +371,7 @@ function rendMessages() {
     const r = nettoie(c.html, c.images); monte($('#feuille'), r.html);
     $('#alertes').innerHTML = (r.trompeurs.length ? `<div class="avis mal"><span><b>Lien trompeur.</b> Un lien affiche « ${esc(r.trompeurs[0][0])} » mais mène à « ${esc(r.trompeurs[0][1])} ». Ne cliquez pas si vous ne connaissez pas l'expéditeur.</span></div>` : '') + (r.bloquees ? `<p class="mut">${pluriel(r.bloquees, 'image distante bloquée', 'images distantes bloquées')} pour protéger votre vie privée.${m.lien ? ` <a href="${esc(window.GUARD.safeHref(m.lien))}" target="_blank" rel="noopener noreferrer">Voir dans Outlook</a>` : ''}</p>` : '');
   }
-  peins('actions', c && !c.panne ? `<div class="wrap">${m.dossier === 'deleteditems' ? '<button type="button" class="b1" data-a="remet">Remettre en place</button>' : ''}<button type="button" class="${m.dossier === 'deleteditems' ? 'b2' : 'b1'}" data-a="repondre">Répondre</button>${c.a.length + c.cc.length > 1 ? '<button type="button" class="b2" data-a="repondreTous">Répondre à tous</button>' : ''}<button type="button" class="b2" data-a="transferer">Transférer</button>${m.dossier === 'inbox' || m.dossier === 'autre' ? '<button type="button" class="b2" data-a="archiver">Archiver</button><button type="button" class="b2" data-a="nonlu">Marquer non lu</button>' : m.dossier === 'archive' ? '<button type="button" class="b2" data-a="desarchiver">Remettre en réception</button>' : ''}${m.dossier === 'deleteditems' ? '' : '<button type="button" class="b3" data-a="supprimer">Supprimer</button>'}</div>` : '');
+  peins('actions', c && !c.panne ? `<div class="wrap">${m.dossier === 'deleteditems' ? '<button type="button" class="b1" data-a="remet">Remettre en place</button>' : ''}<button type="button" class="${m.dossier === 'deleteditems' ? 'b2' : 'b1'}" data-a="repondre">Répondre</button>${c.a.length + c.cc.length > 1 ? '<button type="button" class="b2" data-a="repondreTous">Répondre à tous</button>' : ''}<button type="button" class="b2" data-a="transferer">Transférer</button>${m.box === 'moi' && ['inbox', 'autre', 'archive'].includes(m.dossier) ? (m.dossier === 'inbox' && propose(m) ? `<button type="button" class="b2" data-a="classeIci">${ic('ranger', 18)}Classer : ${esc(propose(m))}</button>` : '') + `<button type="button" class="b2" data-a="classeAutre">${m.dossier !== 'inbox' ? 'Changer de dossier' : propose(m) ? 'Autre dossier' : 'Traité et classer'}</button>` : ''}${m.dossier === 'inbox' || m.dossier === 'autre' ? `${m.dossier === 'autre' ? '<button type="button" class="b2" data-a="enReception">Remettre en réception</button>' : m.box !== 'moi' ? '<button type="button" class="b2" data-a="archiver">Archiver</button>' : ''}<button type="button" class="b2" data-a="nonlu">Marquer non lu</button>` : m.dossier === 'archive' ? '<button type="button" class="b2" data-a="desarchiver">Remettre en réception</button>' : ''}${m.dossier === 'deleteditems' ? '' : '<button type="button" class="b3" data-a="supprimer">Supprimer</button>'}</div>` : '');
   const tl = (S.proj || []).flatMap(p => (p.data.taches || []).filter(t => t.mail && t.mail.box === m.box && t.mail.cle === m.cle).map(t => [p.key, t]));
   const pl = S.com ? S.com.publications.filter(p => p.mail && p.mail.box === m.box && p.mail.cle === m.cle) : [];
   const ayants = S.acces.personnes.filter(p => p.acces === 'admin' || (p.boites || []).includes(m.box));
@@ -481,6 +499,7 @@ function redaction(o) {
   const box0 = o.box || (S.box !== 'toutes' && boite(S.box) && S.vue === 'messages' ? S.box : 'moi'), fixe = !!(o.ref || o.brouillon);
   if (o.brouillon && o.ref) e.mode = o.mode;
   const connus = [...new Map([...tous(), ...tous('sentitems')].flatMap(m => m.dossier === 'inbox' ? [m.de] : m.a).filter(x => x.email).map(x => [x.email, x])).values()].slice(0, 300);
+  const apres = o.ref && o.ref.box === 'moi' && o.ref.dossier === 'inbox' && e.mode.startsWith('repondre'), prop = apres ? propose(o.ref) : '';
   const nomA = o.mode && o.mode.startsWith('repondre') ? (o.ref.de.nom || '') : '';
   const d = fenetre(`<h2>${{ nouveau: o.brouillon ? 'Brouillon' : 'Nouvel email', repondre: 'Répondre', repondreTous: 'Répondre à tous', transferer: 'Transférer' }[e.mode]}</h2>${o.actif ? `<div class="avis">${esc(o.actif)} rédige déjà une réponse à ce message.</div>` : ''}
   <datalist id="connus">${connus.map(x => `<option value="${esc(x.email)}">${esc(x.nom)}</option>`).join('')}</datalist>
@@ -489,6 +508,7 @@ function redaction(o) {
   ${champ('em', 'Partir d\'un modèle', '', { o: [['', 'Aucun'], ...modeles().map((m, i) => [String(i), m.nom])] })}${champ('et', 'Message', o.texte || '', { t: 'texte', n: 9, max: 100000 })}
   ${champ('eg', 'Signature', o.brouillon && /^(de|from)\s*:/im.test(o.texte || '') ? '' : sigDe(box0), { o: [['', 'Aucune'], ...(maSig() ? [['moi', 'Ma signature']] : []), ...signatures().map(s => [s.id, s.nom])] })}<div class="apercu" id="ep"></div>
   <label for="ef">Pièces jointes, 20 Mo au plus par fichier</label><input id="ef" type="file" multiple><div class="wrap" id="el"></div>${fixe && e.mode !== 'nouveau' ? '<p class="mut">Le message d\'origine est ajouté sous votre texte.</p>' : ''}
+  ${apres ? `${champ('er', 'L\'email reçu, après l\'envoi', o.apres ? o.apres.q : prop ? 'classe' : 'laisse', { o: [['classe', 'Classer'], ['attente', 'Classer, mais j\'attends une réponse'], ['laisse', 'Laisser en réception']] })}<div id="erd">${champ('er2', 'Dossier', o.apres ? o.apres.d : prop || CATS[0], { o: CATS.map(c => [c, c]) })}</div>` : ''}
   <div class="wrap fin"><button type="submit" class="b1">Envoyer</button><button type="button" class="b2" id="eq">Garder en brouillon</button><button type="button" class="b2" data-x>Fermer</button></div>`, {
     large: 1, ecrit: 1,
     sortie: async () => { if (modifie() && !await demandeOui('Fermer sans garder ?', 'Ce que vous avez écrit sera perdu.', 'Ne pas garder')) return; libere(); d.close(); },
@@ -499,16 +519,18 @@ function redaction(o) {
       if (!x.sujet) return err(d, 'Indiquez un objet.');
       if (!x.texte && e.mode !== 'transferer') return err(d, 'Écrivez votre message.');
       if (!await demandeOui('Envoyer ce message ?', `À ${[...x.a, ...x.cc].join(', ')}, depuis ${x.b.nom}${x.b.adresse ? ' (' + x.b.adresse + ')' : ''}.${e.fichiers.length ? ' ' + pluriel(e.fichiers.length, 'pièce jointe', 'pièces jointes') + '.' : ''}`, 'Envoyer')) return false;
-      const reprendre = msg => redaction(Object.assign({}, o, { brouillon: e.brouillon || null, mode: e.mode, box: x.b.id, a: val0.a, cc: val0.cc, sujet: x.sujet, texte: x.texte, fichiers: fs, sig: val0.sig, erreur: msg, imageFaite: e.imageFaite, cite: e.cite, cid }));
-      const val0 = { a: val(d, 'ea'), cc: val(d, 'ec'), sig: val(d, 'eg') }, fs = e.fichiers.slice();
+      const reprendre = msg => redaction(Object.assign({}, o, { brouillon: e.brouillon || null, mode: e.mode, box: x.b.id, a: val0.a, cc: val0.cc, sujet: x.sujet, texte: x.texte, fichiers: fs, sig: val0.sig, apres: val0.apres, erreur: msg, imageFaite: e.imageFaite, cite: e.cite, cid }));
+      const val0 = { a: val(d, 'ea'), cc: val(d, 'ec'), sig: val(d, 'eg'), apres: apres ? { q: val(d, 'er'), d: val(d, 'er2') } : null }, fs = e.fichiers.slice();
       Object.assign(e, x);
       differe(async () => {
         try { await K.envoie(x.b, e); } catch (z) { fs.splice(0, fs.length, ...e.fichiers); reprendre('Le message n\'est pas parti. ' + erreur(z)); return; }
         if (o.ref && e.mode.startsWith('repondre')) await suit(o.ref, f => { f.st = 'traite'; f.urgent = false; delete f.rep; }).catch(() => dit('Message envoyé, mais son suivi n\'a pas pu être mis à jour.', { mal: 1 }));
         dit(DEMO ? 'Envoi simulé : aucun email n\'est parti.' : 'Message envoyé.'); setTimeout(() => litBoite(x.b), DEMO ? 0 : 2500); rend();
+        if (val0.apres && val0.apres.q !== 'laisse') await classer([o.ref], () => val0.apres.d, { attente: val0.apres.q === 'attente' }).catch(z => dit('Message envoyé, mais l\'email reçu n\'a pas pu être classé. ' + erreur(z), { mal: 1 }));
       }, () => reprendre());
     }
   });
+  const er = d.querySelector('#er'), erV = () => { if (er) d.querySelector('#erd').hidden = er.value === 'laisse'; }; if (er) er.onchange = erV; erV();
   const t0 = val(d, 'et');
   const cid = o.cid || 'signature-' + uid() + '@assdca', sigHtml = src => { const v = val(d, 'eg'), s = signatures().find(x => x.id === v); return v === 'moi' ? rendSig(maSig(), src) : s ? rendAsso(s, src) : ''; };
   const apercu = () => { d.querySelector('#ep').innerHTML = sigHtml(); };
@@ -626,21 +648,108 @@ async function deplace(vers2, texte, retour) {
   if (ok) dit(texte, { fait: () => fais(async () => { await K.range(b, m.id, retour); await litBoite(b); }, 'Message remis en place.') });
 }
 const oteListes = m => { for (const l of Object.values(S.listes[m.box] || {})) { const i = l.findIndex(x => x.cle === m.cle); if (i >= 0) l.splice(i, 1); } if (S.trouve) S.trouve = S.trouve.filter(x => cleBox(x) !== cleBox(m)); };
-// Corbeille d'Outlook, un ou plusieurs emails : ils quittent la liste tout de suite, et y reviennent si Microsoft refuse ou si l'on annule
-async function corbeille(l) {
+// Déplacement d'un ou plusieurs emails : ils quittent la liste tout de suite, et y reviennent si Microsoft refuse ou si l'on annule
+async function transfere(l, o) {
   const faits = [], rates = []; let motif = '';
-  l.forEach(oteListes); if (l.some(m => cleBox(m) === S.sel)) { S.sel = null; S.op = false; } if (l.length > 3) dit('Mise à la corbeille…'); rend();
+  l.forEach(oteListes); if (l.some(m => cleBox(m) === S.sel)) { S.sel = null; S.op = false; } if (l.length > 3) dit('Déplacement en cours…'); rend();
   const relit = async xs => { for (const b of new Set(xs.map(m => m.box))) await litBoite(boite(b)); const [bf, d] = cible(); if (d !== 'inbox') await litDossier(d, bf); };
-  const file = l.slice(), un = async () => { for (let m; (m = file.shift());) { try { await K.range(boite(m.box), m.id, 'deleteditems'); faits.push([m, null]); } catch (e) { if (e && e.code === 404) continue; rates.push(m); motif = erreur(e); } } };
+  const file = l.slice(), un = async () => { for (let m; (m = file.shift());) { try { await K.range(boite(m.box), m.id, await o.vers(m)); faits.push([m, null]); } catch (e) { if (e && e.code === 404 && o.poub) continue; rates.push(m); motif = erreur(e); } } };
   await Promise.all([un(), un(), un()]);
-  for (const x of faits) { const f = (S.suivi[x[0].box] || {})[x[0].cle]; if (f && f.st !== 'traite') { try { await suit(x[0], g => { g.st = 'traite'; g.avS = f.st || '-'; }); x[1] = f.st || ''; } catch (e) { /* le suivi se corrigera à la prochaine lecture */ } } }
+  // Suivi : traité, sauf si une réponse est encore attendue
+  for (const x of faits) { const f = (S.suivi[x[0].box] || {})[x[0].cle], but = o.attente ? 'attente' : 'traite'; if (o.attente || (o.fini && f && f.st !== but)) { x[1] = (f && f.st) || ''; try { await suit(x[0], g => { g.st = but; if (o.poub) g.avS = x[1] || '-'; if (o.attente && !g.rel) g.rel = addDays(today(), 7); }); } catch (e) { /* le suivi se corrigera à la prochaine lecture */ } } }
   if (rates.length) { await relit(rates); if (S.trouve) S.trouve = [...S.trouve, ...rates]; }
-  const p = [...new Set(faits.map(x => x[0]).filter(m => m.box !== 'moi').map(m => m.boite))].join(', ');
-  rend(); if (!faits.length) { if (rates.length) dit('Suppression impossible. ' + motif, { mal: 1 }); return; }
-  dit((faits.length > 1 ? faits.length + ' emails mis à la corbeille' : 'Email mis à la corbeille') + (p ? ' (' + p + ')' : '') + '.' + (rates.length ? ' ' + pluriel(rates.length, 'n\'a pas pu l\'être', 'n\'ont pas pu l\'être') + '.' : ''), { fait: () => fais(async () => {
-    for (const [m, st] of faits) { await K.range(boite(m.box), m.id, m.parent || (m.dossier === 'autre' ? 'inbox' : m.dossier)); if (st != null) await suit(m, g => { delete g.avS; if (st) g.st = st; else delete g.st; }); }
+  const p = o.poub ? [...new Set(faits.map(x => x[0]).filter(m => m.box !== 'moi').map(m => m.boite))].join(', ') : '';
+  rend(); if (!faits.length) { if (rates.length) dit('Déplacement impossible. ' + motif, { mal: 1 }); return 0; }
+  dit((faits.length > 1 ? faits.length + ' ' + o.des : o.un) + (p ? ' (' + p + ')' : '') + '.' + (rates.length ? ' ' + pluriel(rates.length, 'n\'a pas pu l\'être', 'n\'ont pas pu l\'être') + '.' : ''), { fait: () => fais(async () => {
+    for (const [m, st] of faits) { await K.range(boite(m.box), m.id, m.dossier === 'autre' ? m.parent || 'inbox' : m.dossier); if (st != null) await suit(m, g => { delete g.avS; if (o.attente) delete g.rel; if (st) g.st = st; else delete g.st; }); }
     if (S.trouve) S.trouve = [...S.trouve, ...faits.map(x => x[0])].sort((a, b) => a.date < b.date ? 1 : -1); await relit(faits.map(x => x[0]));
   }, faits.length > 1 ? 'Emails remis en place.' : 'Email remis en place.') });
+  return faits.length;
+}
+const corbeille = l => transfere(l, { vers: () => 'deleteditems', poub: 1, fini: 1, un: 'Email mis à la corbeille', des: 'emails mis à la corbeille' });
+
+/* ---------- Dossiers ---------- */
+const enCreation = {};
+// Le dossier est créé dans Outlook la première fois qu'il sert
+async function idDossier(nom) {
+  if (!S.dosLu) { S.dossiers.moi = await K.dossiers(MOI); S.dosLu = true; }
+  const d = S.dossiers.moi.find(x => x.haut && x.court === nom); if (d) return d.id;
+  return enCreation[nom] || (enCreation[nom] = K.creeDossier(MOI, nom).then(id => { S.dossiers.moi.push({ id, nom, court: nom, n: 0, pere: '', haut: true }); return id; }).finally(() => { delete enCreation[nom]; }));
+}
+async function apprend(l, nom) {
+  const h = {}; l.forEach(m => { const e = (m.de.email || '').toLowerCase(), n = nom(m); if (externe(e) && m.dossier !== 'sentitems' && habitudes()[e] !== n) h[e] = n; }); if (!Object.keys(h).length) return;
+  try { S.suivi.moi.habitudes = await K.ecrisSuivi(MOI, 'habitudes', f => { f.h = Object.fromEntries(Object.entries(Object.assign({}, f.h, h)).slice(-400)); }); } catch (e) { /* l'habitude sera apprise une autre fois */ }
+}
+async function classer(l, nom, o = {}) {
+  const noms = [...new Set(l.map(nom))], ou = noms.length === 1 ? ' dans « ' + noms[0] + ' »' : '';
+  const n = await transfere(l, { fini: 1, attente: o.attente, vers: m => idDossier(nom(m)), un: 'Email classé' + ou + (o.attente ? ', réponse attendue' : ''), des: 'emails classés' + ou + (o.attente ? ', réponse attendue' : '') });
+  if (n) { apprend(l, nom); litDossiers(MOI); } return n;
+}
+function choisit(l) {
+  return new Promise(ok => {
+    let r = null; const p = l.length === 1 ? propose(l[0]) : '', n = l.filter(propose).length;
+    const d = fenetre(`<h2>${l.length > 1 ? 'Classer ' + l.length + ' emails' : 'Traité et classer'}</h2>${l.length > 1 && n ? `<button type="button" class="b1" data-d="">Chacun dans son dossier proposé${n < l.length ? ' (' + n + ' sur ' + l.length + ')' : ''}</button>` : ''}<div class="choixd">${CATS.map(c => `<button type="button" class="${c === p ? 'b1' : 'b2'} g0" data-d="${esc(c)}">${ic('dossiers', 18)}${esc(c)}</button>`).join('')}</div><label class="case"><input type="checkbox" id="ca">J'attends encore une réponse</label><div class="wrap fin"><button type="button" class="b2" data-x>Annuler</button></div>`);
+    d.querySelectorAll('[data-d]').forEach(b => { b.onclick = () => { r = { nom: b.dataset.d, attente: d.querySelector('#ca').checked }; d.close(); }; });
+    d.addEventListener('close', () => ok(r));
+  });
+}
+async function glisseClasse(m, retour) {
+  if (m.box !== 'moi') return transfere([m], { fini: 1, vers: () => 'archive', un: 'Email archivé (' + m.boite + ')', des: '' });
+  const c = propose(m), d = (S.dossiers.moi || []).find(x => x.haut && x.court === c); if (c && !(m.dossier === 'autre' && d && d.id === m.parent)) return classer([m], () => c);
+  retour(); const x = await choisit([m]); if (x) return classer([m], () => x.nom, x);
+}
+
+/* Rangement des anciens dossiers : un plan est montré, rien ne bouge avant l'accord */
+const ANCIENS = [[/^(deleted items|trash|corbeille|[ée]l[ée]ments supprim[ée]s)$/i, 'deleteditems'], [/^(sent|sent items|objets envoy[ée]s|[ée]l[ée]ments envoy[ée]s|messages envoy[ée]s)$/i, 'sentitems']];
+const NOMS2 = { '': 'Laisser en place', deleteditems: 'Corbeille', sentitems: 'Éléments envoyés' };
+async function litPlan() {
+  S.plan = { attend: 1 }; rend();
+  try {
+    const l = await K.dossiers(MOI, true); S.dossiers.moi = l; S.dosLu = true; const par = Object.fromEntries(l.map(x => [x.id, x])), choix = {};
+    const vers = x => { const a = ANCIENS.find(y => x.haut === true || !x.pere ? y[0].test(x.court) : false); return a ? a[1] : /^rh$/i.test(x.court) ? 'Administration - RH' : compte(x.court); };
+    l.forEach(x => { let y = x, v = ''; while (y && !(v = vers(y))) y = par[y.pere]; choix[x.id] = v; });
+    S.plan = { l: l.filter(x => !(x.haut && CATS.includes(x.court))), choix };
+  } catch (e) { S.plan = { panne: erreur(e) }; }
+  rend();
+}
+// Dossiers qui disparaîtront : vides ou vidés, sans sous-dossier conservé
+function aOter() { const P = S.plan, garde = new Set(), par = Object.fromEntries(P.l.map(x => [x.id, x])); P.l.filter(x => x.n && !P.choix[x.id]).forEach(x => { for (let y = x; y; y = par[y.pere]) garde.add(y.id); }); return P.l.filter(x => !garde.has(x.id)); }
+async function lancePlan() {
+  const P = S.plan, l = P.l.filter(x => x.n && P.choix[x.id]), n = l.reduce((s, x) => s + x.n, 0), o = aOter();
+  if (!await demandeOui('Lancer le rangement ?', `${pluriel(n, 'email sera déplacé', 'emails seront déplacés')} et ${pluriel(o.length, 'dossier vide sera supprimé', 'dossiers vides seront supprimés')}. Gardez l'Espace ouvert jusqu'à la fin.`, 'Lancer')) return;
+  P.marche = 1; P.fait = 0; P.total = n; rend(); let rates = 0, otes = 0; const gardes = [];
+  try {
+    for (const c of CATS) await idDossier(c);
+    for (const x of l) {
+      const ids = await K.contenu(MOI, x.id), v = NOMS2[P.choix[x.id]] ? P.choix[x.id] : await idDossier(P.choix[x.id]), un = async () => { for (let i; (i = ids.shift());) { try { await K.range(MOI, i, v); } catch (e) { rates++; } P.fait++; if (P.fait % 5 === 0) rend(); } };
+      await Promise.all([un(), un(), un()]);
+    }
+    const prof = x => x.nom.split(' / ').length; for (const x of o.slice().sort((a, b) => prof(b) - prof(a))) { let k = false; try { k = await K.oteDossier(MOI, x.id); } catch (e) { /* dossier protégé par Outlook */ } if (k) otes++; else gardes.push(x.nom); }
+    S.plan = { fini: `${pluriel(P.fait - rates, 'email rangé', 'emails rangés')}, ${pluriel(otes, 'dossier vide supprimé', 'dossiers vides supprimés')}.` + (rates ? ' ' + pluriel(rates, 'email n\'a pas pu être déplacé et reste', 'emails n\'ont pas pu être déplacés et restent') + ' dans son ancien dossier.' : '') + (gardes.length ? ' Conservés par Outlook ou pas encore vides : ' + gardes.join(', ') + '.' : '') };
+  } catch (e) { S.plan = { panne: 'Le rangement s\'est arrêté. ' + erreur(e) + ' Rien n\'est perdu : relancez-le pour continuer.' }; }
+  await litDossiers(MOI); await litBoite(MOI);
+}
+async function litTri() {
+  S.tri = { attend: 1 }; rend();
+  try {
+    let r = await K.liste(MOI, 'inbox', { n: 100 }), l = r.items; for (let i = 0; r.suite && i < 9; i++) { r = await K.liste(MOI, 'inbox', { suite: r.suite }); l = l.concat(r.items); }
+    l = l.map(decore); S.tri = { l, choix: Object.fromEntries(l.map(m => [m.cle, m.urgent || m.st === 'attente' || (m.st === 'atraiter' && m.date.slice(0, 10) >= addDays(today(), -14)) ? '' : propose(m)])), reste: !!r.suite };
+  } catch (e) { S.tri = { panne: erreur(e) }; }
+  rend();
+}
+async function lanceTri() {
+  const T = S.tri, l = T.l.filter(m => T.choix[m.cle]), c = Object.assign({}, T.choix); if (!l.length) return;
+  if (!await demandeOui(`Classer ${pluriel(l.length, 'email', 'emails')} ?`, 'Les autres restent en boîte de réception.', 'Classer')) return;
+  S.tri = { attend: 1 }; rend(); const n = await classer(l, m => c[m.cle]); S.tri = { fini: `${pluriel(n, 'email classé', 'emails classés')}.` }; rend();
+}
+const listeDos = (v, a, id, plus) => `<select data-c="${a}" data-v="${esc(id)}" aria-label="Destination">${[['', plus ? 'Laisser en place' : 'Garder en réception'], ...CATS.map(c => [c, c]), ...(plus ? [['sentitems', 'Éléments envoyés'], ['deleteditems', 'Corbeille']] : [])].map(([k, n]) => `<option value="${esc(k)}"${k === v ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
+function vDossiers() {
+  const P = S.plan, T = S.tri, D = S.dossiers.moi || [];
+  const o = P && P.l ? aOter() : [], l = P && P.l ? P.l.filter(x => x.n) : [], nd = l.filter(x => P.choix[x.id]).reduce((s, x) => s + x.n, 0), nt = T && T.l ? T.l.filter(m => T.choix[m.cle]).length : 0;
+  return `<header class="tete"><div><h1>Dossiers Outlook</h1><p class="mut">Huit dossiers disent de quoi parle un email. L'Espace dit où vous en êtes.</p></div></header>
+  <section class="card">${CATS.map(c => { const d = D.find(x => x.haut && x.court === c); return `<div class="li"><span class="ico t-blu">${ic('dossiers')}</span><span class="g"><b>${esc(c)}</b></span><span class="mut">${d ? pluriel(d.n, 'email', 'emails') : S.dosLu ? 'À créer' : ''}</span></div>`; }).join('')}</section>
+  <h2 class="esp">1. Ranger les anciens dossiers</h2><section class="card">${!P ? '<div class="ch"><p>Voyez d\'abord où iraient les emails de vos anciens dossiers. Rien ne bouge avant votre accord.</p><button type="button" class="b1" data-a="planVoir">Voir le plan</button></div>' : P.attend ? '<p class="mut vide">Lecture de vos dossiers…</p>' : P.panne || P.fini ? `<div class="ch"><p${P.panne ? ' class="err"' : ''}>${esc(P.panne || P.fini)}</p><button type="button" class="b2" data-a="planVoir">Relire les dossiers</button></div>` : P.marche ? `<div class="ch"><b>${P.fait} sur ${P.total}</b><i class="barre"><i style="width:${P.total ? P.fait * 100 / P.total : 100}%"></i></i><span class="mut">Gardez l'Espace ouvert.</span></div>` : `${l.map(x => `<div class="li dt"><span class="g"><b>${esc(x.nom)}</b><span class="mut">${pluriel(x.n, 'email', 'emails')}</span></span>${listeDos(P.choix[x.id], 'plan', x.id, 1)}</div>`).join('')}${o.length ? `<div class="ch"><b>${pluriel(o.length, 'dossier supprimé une fois vide', 'dossiers supprimés une fois vides')}</b><span class="mut">${esc(o.map(x => x.nom).join(', '))}</span></div>` : ''}<div class="ch">${nd || o.length ? `<button type="button" class="b1" data-a="planLance">Lancer : ${pluriel(nd, 'email', 'emails')}, ${pluriel(o.length, 'dossier', 'dossiers')}</button>` : '<p class="mut">Rien à ranger.</p>'}</div>`}</section>
+  <h2 class="esp">2. Trier la boîte de réception</h2><section class="card">${!T ? '<div class="ch"><p>Un dossier est proposé pour chaque email. Les emails récents à traiter restent en réception.</p><button type="button" class="b1" data-a="triVoir">Voir les propositions</button></div>' : T.attend ? '<p class="mut vide">Un instant…</p>' : T.panne || T.fini ? `<div class="ch"><p${T.panne ? ' class="err"' : ''}>${esc(T.panne || T.fini)}</p><button type="button" class="b2" data-a="triVoir">Relire la boîte de réception</button></div>` : `${T.l.map(m => `<div class="li dt"><span class="g"><b>${esc(m.sujet)}</b><span class="mut">${esc(m.qui)}, ${court(m.date)}</span></span>${listeDos(T.choix[m.cle], 'tri', m.cle)}</div>`).join('') || '<p class="mut vide">La boîte de réception est vide.</p>'}<div class="ch">${T.reste ? '<p class="mut">Les 1 000 plus récents sont affichés.</p>' : ''}<button type="button" class="b1" data-a="triLance"${nt ? '' : ' disabled'}>Classer ${pluriel(nt, 'email', 'emails')}</button></div>`}</section>`;
 }
 // Sortie de la corbeille : un brouillon retourne aux brouillons, un email envoyé aux envoyés, le reste en boîte de réception
 async function remet(l) {
@@ -664,8 +773,8 @@ document.addEventListener('touchmove', e => {
 }, { passive: false });
 const lache = annule => {
   if (!geste) return; const g = geste; geste = null; clearTimeout(g.t); if (!g.sens) return; finGeste = Date.now() + 500;
-  const l = g.b.parentNode, m = !annule && Math.abs(g.d) > g.b.offsetWidth * .35 && vus().find(x => cleBox(x) === g.v); g.b.style.transition = 'transform .18s';
-  g.b.style.transform = m ? `translateX(${g.d > 0 ? 105 : -105}%)` : ''; setTimeout(() => { if (m) corbeille([m]).catch(x => dit(erreur(x), { mal: 1 })); else { l.classList.remove('glisse', 'pret', 'vers'); g.b.style.transition = ''; } }, 190);
+  const l = g.b.parentNode, m = !annule && Math.abs(g.d) > g.b.offsetWidth * .35 && vus().find(x => cleBox(x) === g.v), droite = g.d > 0; g.b.style.transition = 'transform .18s';
+  g.b.style.transform = m ? `translateX(${g.d > 0 ? 105 : -105}%)` : ''; setTimeout(() => { const retour = () => { l.classList.remove('glisse', 'pret', 'vers'); g.b.style.transform = ''; }; if (m) (droite ? glisseClasse(m, retour) : corbeille([m])).catch(x => dit(erreur(x), { mal: 1 })); else { l.classList.remove('glisse', 'pret', 'vers'); g.b.style.transition = ''; } }, 190);
 };
 document.addEventListener('touchend', () => lache()); document.addEventListener('touchcancel', () => lache(true));
 document.addEventListener('contextmenu', e => { if ((geste || Date.now() < finGeste) && e.target.closest('#liste .mi')) e.preventDefault(); });
@@ -683,8 +792,8 @@ const A = {
   pop: v => { S.pop = S.pop === v ? '' : v; rend(); const n = S.pop && $('#pop .gr'); if (n) n.focus({ preventScroll: true }); },
   login: () => K.login(), recharge: () => location.reload(), autoriser: v => { if (v === 'a' || v === 't') { try { sessionStorage.setItem(v === 'a' ? 'essaiA' : 'essaiT', '1'); } catch (e) { /* sans mémoire */ } dit('Ouverture de Microsoft…'); } return K.autoriser(v); }, va: v => va(v),
   logout: async () => { if (DEMO || await demandeOui('Se déconnecter ?', 'Vous devrez vous reconnecter avec Microsoft 365.', 'Se déconnecter')) K.logout(); },
-  qui: v => { K.qui = v; BU.vide(); Object.assign(S, { pers: null, acces: null, sel: null, op: false, listes: {}, suivi: {}, etat: {}, suites: {}, corps: {}, sigEnCours: false, bilan: null, bilanL: false, rdv: null, etatA: '', proj: null, com: null, comMoi: null, demandes: [], box: 'toutes', filtre: 'tout', dossiers: {}, trouve: null, cherche: '', cat: '' }); peints = {}; $('#app').innerHTML = ''; history.replaceState(null, '', location.pathname); demarre(); },
-  actualise: async () => { if (S.charge) return; S.charge = true; if (!S.bilanL) S.bilan = null; rend(); await litTout(); S.fil = {}; if (S.vue === 'gens') { S.etatT = ''; rend(); } if (admin()) await litDemandes(); const [bf, dd] = cible(); if (dd !== 'inbox') await litDossier(dd, bf); dit('À jour.'); },
+  qui: v => { K.qui = v; BU.vide(); Object.assign(S, { pers: null, acces: null, sel: null, op: false, listes: {}, suivi: {}, etat: {}, suites: {}, corps: {}, sigEnCours: false, bilan: null, bilanL: false, rdv: null, etatA: '', plan: null, tri: null, dosLu: false, proj: null, com: null, comMoi: null, demandes: [], box: 'toutes', filtre: 'tout', dossiers: {}, trouve: null, cherche: '', cat: '' }); peints = {}; $('#app').innerHTML = ''; history.replaceState(null, '', location.pathname); demarre(); },
+  actualise: async () => { if (S.charge) return; S.charge = true; if (!S.bilanL) S.bilan = null; rend(); await litTout(); boites().filter(b => S.etat[b.id] === 'ok').forEach(litDossiers); S.fil = {}; if (S.vue === 'gens') { S.etatT = ''; rend(); } if (admin()) await litDemandes(); const [bf, dd] = cible(); if (dd !== 'inbox') await litDossier(dd, bf); dit('À jour.'); },
   onglet: v => { S.onglet = v; rend(); }, box: v => { S.multi = null; S.box = v; if (S.filtre.startsWith('f:')) S.filtre = 'tout'; S.trouve = null; S.cherche = ''; rend(); }, marque: v => { S.marque = v; rend(); }, sem: v => { S.sem = +v ? S.sem + +v : 0; rend(); },
   poubelle: async () => { const va2 = S.filtre === 'deleteditems' && !S.trouve ? 'tout' : 'deleteditems'; Object.assign(S, { multi: null, trouve: null, cherche: '', cat: '', sel: null, filtre: va2, lectP: va2 === 'deleteditems' }); rend(); if (S.lectP) { await litDossier('deleteditems'); S.lectP = false; rend(); } },
   remet: () => remet([courant()]), multiRemet: () => { const l = vus().filter(m => S.multi.has(cleBox(m))); S.multi = null; return l.length && remet(l); },
@@ -697,6 +806,11 @@ const A = {
   plus: async () => { const [bf, d] = cible(); await fais(async () => { for (const b of boites()) { const u = (bf ? b.id === bf : S.box === 'toutes' || S.box === b.id) && (S.suites[b.id] || {})[d]; if (u) { const r = await K.liste(b, d, { suite: u }); S.listes[b.id][d].push(...r.items); S.suites[b.id][d] = r.suite; } } }); },
   retour: () => { S.op = false; S.liens = false; rend(); }, cote: () => { S.liens = !S.liens; rend(); },
   ecrire: () => redaction({}), repondre: () => repond('repondre'), repondreTous: () => repond('repondreTous'), transferer: () => repond('transferer'),
+  classeIci: () => { const m = courant(); return classer([m], () => propose(m)); },
+  classeAutre: () => { const m = courant(); return choisit([m]).then(c => c && classer([m], () => c.nom, c)); },
+  multiClasse: () => { const l = vus().filter(m => S.multi.has(cleBox(m))); return l.length && choisit(l).then(c => { if (!c) return; S.multi = null; return classer(c.nom ? l : l.filter(propose), c.nom ? () => c.nom : propose, c); }); },
+  enReception: () => { const m = courant(); return transfere([m], { vers: () => 'inbox', un: 'Email remis en réception', des: 'emails remis en réception' }).then(() => litBoite(boite(m.box))); },
+  planVoir: () => litPlan(), planLance: () => lancePlan(), triVoir: () => litTri(), triLance: () => lanceTri(),
   archiver: () => { const m = courant(); return deplace('archive', 'Message archivé.', m.dossier === 'autre' && m.parent ? m.parent : 'inbox'); }, desarchiver: () => deplace('inbox', 'Message remis en réception.', 'archive').then(() => fais(() => litTout())),
   supprimer: async () => { const m = courant(); if (await demandeOui('Mettre à la corbeille ?', `« ${m.sujet} » ira dans les éléments supprimés d'Outlook.${m.box === 'moi' ? '' : ' Toute l\'équipe de la boîte est concernée.'}`, 'Mettre à la corbeille')) return corbeille([m]); },
   nonlu: () => { const m = courant(); fais(async () => { await K.lu(boite(m.box), m.id, false); patchLocal(m, { lu: false }); S.sel = null; S.op = false; }, 'Marqué non lu.'); },
@@ -746,6 +860,7 @@ document.addEventListener('change', e => {
   const c = e.target.dataset && e.target.dataset.c, v = e.target.value; if (!c) return;
   if (c === 'filtre') { S.multi = null; S.filtre = v; S.trouve = null; S.cherche = ''; if (DOSS.includes(v)) litDossier(v); else if (v.startsWith('f:')) { const [bf, id] = cible(); litDossier(id, bf); } rend(); }
   if (c === 'cat') { S.cat = v; rend(); }
+  if (c === 'plan') { S.plan.choix[e.target.dataset.v] = v; rend(); } if (c === 'tri') { S.tri.choix[e.target.dataset.v] = v; rend(); }
   if (c === 'resp') suisCour(f => { f.resp = v; }); if (c === 'rel') suisCour(f => { f.rel = v; if (f.st === 'traite' && v) f.st = 'attente'; }); if (c === 'lp') suisCour(f => { f.proj = v; });
   if (c === 'lc') { const m = courant(), n = [...m.cats.filter(x => !CATS.includes(x)), ...(v ? [v] : [])]; fais(async () => { await K.categories(boite(m.box), m.id, n); patchLocal(m, { cats: n }); await suit(m, f => { f.catMain = true; }); }); }
 });

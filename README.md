@@ -31,3 +31,7 @@ Les pages sont rangées en cinq menus : Accueil, Échanges, Actions, Association
 ## Version 11
 
 Le bouton « Corbeille » de Messages ouvre les éléments supprimés d'Outlook. « Remettre en place » en sort un ou plusieurs emails.
+
+## Version 13
+
+Huit dossiers Outlook servent aussi de catégories (`CLASSEMENT` dans `js/outils.js`). La page « Dossiers Outlook » range les anciens dossiers et trie la réception, après accord. Un email se classe par bouton, par glissement à droite ou après une réponse.
