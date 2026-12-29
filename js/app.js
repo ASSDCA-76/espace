@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const { esc, today, addDays, court, long, uid, initiales, clone, taille, adresses, adresseOk, texteHtml, pluriel, nettoie, monte, lignes, commun, signe, imageOk, carte, classique, plat } = window.O;
-const CFG = window.APP_CONFIG || {}, DEMO = !CFG.clientId, K = DEMO ? window.DEMO : window.MICROSOFT, VERSION = 20;
+const CFG = window.APP_CONFIG || {}, DEMO = !CFG.clientId, K = DEMO ? window.DEMO : window.MICROSOFT, VERSION = 21;
 const $ = s => document.querySelector(s);
 
 /* ---------- Référentiels ---------- */
@@ -535,25 +535,43 @@ async function poseAcces(email, nom, o) {
   if (ko.length) reste.unshift(`<b>SharePoint n'a pas suivi</b><br>À régler dans « Gérer l'accès » : ${ko.map(esc).join(', ')}.`);
   return { fermes: [], reste, ko };
 }
+/* Email d'information : préparé selon ce qui est ouvert, relu par l'administrateur, envoyé depuis sa boîte */
+const prenomDe = n => { const l = String(n || '').trim().split(/\s+/), x = l.find(m => /\p{Ll}/u.test(m)) || l[0] || ''; return x === x.toUpperCase() ? x[0] + x.slice(1).toLowerCase() : x; };
+function textePrevenir(nom, email, o, neuf) {
+  const l = o.acces === 'admin' ? ['toutes les boîtes partagées, les réunions et échéances, et la gestion des accès'] : [...S.acces.boites.filter(b => o.boites.includes(b.id)).map(b => 'la boîte partagée ' + b.nom), o.bureau && 'les réunions, décisions, échéances et subventions'].filter(Boolean); if (o.projets) l.push('les projets'); if (o.com) l.push('la communication');
+  return `Bonjour ${prenomDe(nom)},\n\n${neuf ? 'Je vous ai ouvert un accès à l\'Espace ASSDCA, l\'application qui réunit les emails, les projets et les échéances de l\'association.' : 'J\'ai modifié votre accès à l\'Espace ASSDCA.'}\n\n${o.acces === 'admin' ? 'Vous êtes administrateur. ' : ''}Vous y trouverez :\n- vos propres emails, visibles par vous seul${l.length ? ' ;\n- ' + l.join(' ;\n- ') : ''}.\n\nPour vous connecter :\n${location.origin + location.pathname.replace(/index\.html$/, '')}\n\n${neuf ? `Touchez « Se connecter avec Microsoft 365 » et utilisez votre adresse ${email}. À la première ouverture, Microsoft vous demandera d'accepter les autorisations.\n\nSur téléphone, choisissez « Ajouter à l'écran d'accueil » dans le menu du navigateur pour retrouver l'Espace comme une application.\n\n` : ''}Répondez à cet email si quelque chose ne fonctionne pas.`;
+}
+async function previens(email, sujet, texte) {
+  const sg = sigDe('moi'), cid = 'signature-' + uid() + '@assdca', so = signatures().find(y => y.id === sg), sh = sg === 'moi' ? rendSig(maSig(), 'cid:' + cid) : so ? rendAsso(so, 'cid:' + cid) : '', ig = sg === 'moi' ? imgSig(maSig()) : so ? S.logo : '', lien = texteHtml(texte).replace(/https?:\/\/[^\s<]+/g, u => `<a href="${u}">${u}</a>`);
+  await K.envoie(MOI, { mode: 'nouveau', ref: null, brouillon: null, fichiers: [], a: [email], cc: [], sujet, texte, image: imageOk(ig) ? { cid, data: ig } : null, html: `<div style="font-family:'Open Sans',Arial,sans-serif;font-size:11pt">${lien}${sh ? '<br><br>' + sh : ''}</div>` });
+  await changeAcces(d => { const p = d.personnes.find(x => x.email === email); if (p) p.prevenu = today(); }, 'a prévenu ' + nomDe(email) + ' par email').catch(() => {}); setTimeout(() => litBoite(MOI), DEMO ? 0 : 2500);
+}
 // Ce qui ne peut pas être fait depuis l'Espace est dit tout de suite
 async function finAcces(nom, r, retire) {
   if (r.fermes.length) { await new Promise(z => setTimeout(z, 60)); const d = fenetre(`<h2>Partage encore ouvert</h2><p>${esc(nom)} n'a plus accès à l'Espace, mais peut encore ouvrir directement dans SharePoint :</p><p><b>${r.fermes.map(f => esc(f || 'Le dossier « Application Espace »')).join('<br>')}</b></p><p class="mut">Le partage vient peut-être du dossier « Application Espace » lui-même.</p><div class="wrap fin"><button type="button" class="b1" id="pz">Voir les partages</button><button type="button" class="b2" data-x>Fermer</button></div>`); d.querySelector('#pz').onclick = () => { d.close(); A.partages(); }; return; }
-  if (r.reste.length) { await new Promise(z => setTimeout(z, 60)); fenetre(`<h2>${r.ko.length ? 'Accès enregistré, à compléter' : 'Accès enregistré'}</h2><p>${esc(nom)} : il reste à faire</p>${r.reste.map(t => `<div class="note imp"><span>${t}</span></div>`).join('')}<div class="wrap fin"><button type="button" class="b1" data-x>Compris</button></div>`); return; }
-  dit(retire ? 'Accès retiré, partages SharePoint fermés.' : 'Accès de ' + nom + ' enregistrés.');
+  if (r.reste.length) { await new Promise(z => setTimeout(z, 60)); fenetre(`<h2>${r.ko.length ? 'Accès enregistré, à compléter' : 'Accès enregistré'}</h2>${r.mail ? `<p>${esc(r.mail)}</p>` : ''}<p>${esc(nom)} : il reste à faire</p>${r.reste.map(t => `<div class="note imp"><span>${t}</span></div>`).join('')}<div class="wrap fin"><button type="button" class="b1" data-x>Compris</button></div>`); return; }
+  dit(retire ? 'Accès retiré, partages SharePoint fermés.' : 'Accès de ' + nom + ' enregistrés.' + (r.mail ? ' ' + r.mail : ''), r.mailKo ? { mal: 1 } : {});
 }
-function formAcces(email) {
-  const c = (S.annu || []).find(x => x.email === email) || {}, p = S.acces.personnes.find(x => x.email === email), nom = (p || c).nom || email, dep = p || { acces: 'membre', boites: [] };
+function formAcces(email, nomD) {
+  const c = (S.annu || []).find(x => x.email === email) || {}, p = S.acces.personnes.find(x => x.email === email), nom = (p || c).nom || nomD || email, peutMail = S.etat.moi === 'ok', dep = p || { acces: 'membre', boites: [] };
   if (email === S.moi.email) return dit('Vos propres accès ne se changent pas ici. Un autre administrateur peut le faire.', { mal: 1 });
   const cas = (id, t, on, aide = '') => `<label class="case"><input type="checkbox" id="${id}"${on ? ' checked' : ''}><span>${t}${aide ? `<br><span class="mut">${aide}</span>` : ''}</span></label>`, mq = masques().includes(email), bx = S.acces.boites.some(b => b.adresse === email);
   const d = fenetre(`<h2>${esc(nom)}</h2><p class="mut">${esc(email)}</p>${bx ? '<div class="avis"><span>Ce compte est une boîte partagée, pas une personne.</span></div>' : ''}${champ('ga', 'Accès à l\'Espace', p ? p.acces : 'membre', { o: [...(p ? [['aucun', 'Aucun accès']] : []), ['membre', 'Membre'], ['admin', 'Administrateur']] })}
   <div id="gm"><fieldset><legend>Boîtes partagées</legend><div class="pile1">${S.acces.boites.map((b, i) => cas('gb' + i, esc(b.nom), (dep.boites || []).includes(b.id), esc(b.adresse))).join('') || '<span class="mut">Aucune boîte partagée.</span>'}</div></fieldset></div><div id="gc"><fieldset><legend>Écrans</legend><div class="pile1">${cas('gp', 'Projets', dep.projets)}${cas('gk', 'Communication', dep.com)}<div id="gr0">${cas('gr', 'Réunions et échéances', dep.bureau, 'Voit et modifie les réunions, décisions, échéances et subventions.')}</div></div></fieldset></div>
-  <p class="mut" id="gx"></p>${fin2(p ? 'Enregistrer' : 'Donner l\'accès', !p && !bx ? `<button type="button" class="b2" id="gq2">${mq ? 'Ne plus masquer' : 'Masquer ce compte'}</button>` : '')}`, { ok: async () => {
+  <p class="mut" id="gx"></p><div id="gz">${peutMail ? cas('gi', 'Prévenir par email', !p, p && p.prevenu ? 'Déjà prévenu le ' + court(p.prevenu) + '.' : 'Envoyé depuis votre boîte.') : '<p class="mut">Autorisez d\'abord vos emails pour pouvoir prévenir cette personne.</p>'}<details id="gv"><summary>Lire ou modifier l'email</summary>${champ('go', 'Objet', '', { max: 250 })}${champ('gt', 'Message', '', { t: 'texte', n: 10, max: 5000 })}</details></div>${fin2(p ? 'Enregistrer' : 'Donner l\'accès', !p && !bx ? `<button type="button" class="b2" id="gq2">${mq ? 'Ne plus masquer' : 'Masquer ce compte'}</button>` : '')}`, { ok: async () => {
     const a = val(d, 'ga'), on = i => d.querySelector('#' + i).checked, o = { acces: a, boites: a === 'membre' ? S.acces.boites.filter((b, i) => on('gb' + i)).map(b => b.id) : [], projets: on('gp'), com: on('gk'), bureau: a === 'membre' && on('gr') };
     if (a === 'admin' && dep.acces !== 'admin' && !await demandeOui('Nommer administrateur ?', nom + ' verra toutes les boîtes partagées de l\'Espace, pourra donner et retirer des accès, et modifier le dossier « Application Espace » dans SharePoint.', 'Nommer administrateur')) return false;
     if (a === 'aucun' && !await demandeOui('Retirer l\'accès ?', nom + ' ne verra plus rien dans l\'Espace. Ses droits sur les boîtes partagées se retirent aussi dans Microsoft 365.', 'Retirer')) return false;
-    const r = await poseAcces(email, nom, o); setTimeout(() => finAcces(nom, r, a === 'aucun'), 0);
+    const mail = a !== 'aucun' && peutMail && on('gi') ? [val(d, 'go'), val(d, 'gt')] : null; if (mail && (!mail[0] || !mail[1])) return err(d, 'Complétez l\'objet et le message de l\'email, ou décochez « Prévenir par email ».');
+    const r = await poseAcces(email, nom, o);
+    // Un accès incomplet n'est pas annoncé : la personne ne pourrait pas encore entrer
+    if (mail && r.ko.length) { r.mail = 'L\'email n\'est pas parti, car l\'accès est incomplet. Terminez les réglages, puis rouvrez cette fiche pour prévenir la personne.'; r.mailKo = 1; }
+    else if (mail) { try { await previens(email, ...mail); r.mail = DEMO ? 'Envoi simulé de l\'email.' : 'Email envoyé.'; } catch (e) { r.mail = 'L\'email n\'est pas parti. ' + erreur(e); r.mailKo = 1; } }
+    setTimeout(() => finAcces(nom, r, a === 'aucun'), 0);
   } });
-  const maj = () => { const a = val(d, 'ga'); d.querySelector('#gm').hidden = a !== 'membre'; d.querySelector('#gc').hidden = a === 'aucun'; d.querySelector('#gr0').hidden = a !== 'membre'; d.querySelector('#gx').textContent = a === 'admin' ? 'Un administrateur ouvre toutes les boîtes partagées, les réunions, les accès et les réglages.' : a === 'membre' ? 'Tout ce qui n\'est pas coché reste invisible pour cette personne.' : ''; }; d.querySelector('#ga').onchange = maj; maj();
+  let main = false; const etatF = () => { const a = val(d, 'ga'), on = i => d.querySelector('#' + i).checked; return { acces: a, boites: a === 'membre' ? S.acces.boites.filter((b, i) => on('gb' + i)).map(b => b.id) : [], projets: on('gp'), com: on('gk'), bureau: a === 'membre' && on('gr') }; };
+  const apercuM = () => { d.querySelector('#gv').hidden = !peutMail || !d.querySelector('#gi').checked; if (!main) d.querySelector('#gt').value = textePrevenir(nom, email, etatF(), !p); }; d.querySelector('#go').value = p ? 'Votre accès à l\'Espace ASSDCA a changé' : 'Votre accès à l\'Espace ASSDCA'; d.querySelector('#gt').oninput = () => { main = true; }; d.querySelector('form').addEventListener('change', e => { if (e.target.type === 'checkbox') apercuM(); });
+  const maj = () => { const a = val(d, 'ga'); d.querySelector('#gz').hidden = a === 'aucun'; apercuM(); d.querySelector('#gm').hidden = a !== 'membre'; d.querySelector('#gc').hidden = a === 'aucun'; d.querySelector('#gr0').hidden = a !== 'membre'; d.querySelector('#gx').textContent = a === 'admin' ? 'Un administrateur ouvre toutes les boîtes partagées, les réunions, les accès et les réglages.' : a === 'membre' ? 'Tout ce qui n\'est pas coché reste invisible pour cette personne.' : ''; }; d.querySelector('#ga').onchange = maj; maj();
   const m = d.querySelector('#gq2'); if (m) m.onclick = () => fais(async () => { await changeAcces(x => { x.masques = mq ? (x.masques || []).filter(y => y !== email) : [...new Set([...(x.masques || []), email])]; }, (mq ? 'a réaffiché ' : 'a masqué ') + nom + ' dans l\'annuaire'); d.close(); }, mq ? 'Compte de nouveau visible.' : 'Compte masqué. Il reste dans « Masqués ».');
 }
 document.addEventListener('input', e => { if (e.target.id === 'aq') { S.qAnnu = e.target.value; S.maxAnnu = 60; rend(); } });
@@ -1123,13 +1141,6 @@ async function voirPartages() {
   ${grp.length ? `<h3>Groupes et liens à vérifier</h3>${grp.map(x => li(x, x.mod.some(f => f === '' || f === 'acces.json') ? tag('Peut modifier les accès', 'org') : '')).join('')}<p class="mut">Toute personne de ces groupes a ces droits, même sans être approuvée dans l'Espace. Les groupes de propriétaires du site sont normaux.</p>` : ''}${prj.length ? `<h3>Projets</h3>${prj.map(([n, l]) => `<div class="note imp"><b>${esc(n)}</b><span class="mut">${l ? 'Lisible aussi par : ' + esc(l.join(', ')) : 'Partages illisibles.'}</span></div>`).join('')}<p class="mut">Pour réserver un projet à son équipe, réglez « Gérer l\'accès » sur son dossier dans SharePoint.</p>` : ''}${bon.length ? `<h3>En règle</h3>${bon.map(x => li(x, '')).join('')}` : ''}<div class="wrap fin"><button type="button" class="b2" data-x>Fermer</button></div>`, { large: 1 });
   d.querySelectorAll('[data-q]').forEach(b => { b.onclick = async () => { b.disabled = true; const r = await K.fermeDossier(b.dataset.q).catch(() => [1]); d.close(); if (r.length) dit('SharePoint n\'a pas fermé tous les partages. Réglez-les dans « Gérer l\'accès ».', { mal: 1 }); else { await voirPartages(); dit('Partage fermé.'); } }; });
 }
-async function approuver(p, idDem) {
-  await changeAcces(d => { const x = d.personnes.find(y => y.email === p.email); if (x) Object.assign(x, { acces: 'membre' }); else d.personnes.push({ id: uid(), nom: p.nom, email: p.email, acces: 'membre', boites: [], projets: false, com: false }); }, 'a approuvé ' + p.nom);
-  let msg = p.nom + ' a accès. Choisissez maintenant ce que vous lui ouvrez.';
-  try { await K.ouvreDossier(p.email); } catch (e) { msg = p.nom + ' est approuvé, mais SharePoint n\'a pas accepté le partage automatique. Donnez-lui la lecture du dossier « Application Espace ».'; }
-  if (idDem) { await K.oublieDemande(idDem).catch(() => {}); S.demandes = S.demandes.filter(x => x.id !== idDem); }
-  dit(msg);
-}
 const A = {
   groupe: v => { const g = GROUPES().find(x => x[0] === v), ici = g[3].some(p => p[0] === adresse()); if (ici && !etroit()) { S.ouvert = S.ouvert === '' ? v : ''; rend(); } else { S.ouvert = null; if (ici) rend(); else va(g[3][0][0]); } },
   pop: v => { S.pop = S.pop === v ? '' : v; rend(); const n = S.pop && $('#pop .gr'); if (n) n.focus({ preventScroll: true }); },
@@ -1187,8 +1198,8 @@ const A = {
     voir(); d.addEventListener('input', voir);
   },
   signature: v => { const s = signatures().find(x => x.id === v); const d = fenetre(`<h2>Signature « ${esc(s.nom)} »</h2>${champ('gt', 'Texte', s.texte, { t: 'texte', n: 6 })}${fin2('Enregistrer')}`, { ok: async () => { const t = val(d, 'gt'); await changeAcces(x => { x.signatures = clone(signatures()); x.signatures.find(y => y.id === v).texte = t; }, `a modifié la signature « ${s.nom} »`); dit('Signature enregistrée.'); } }); },
-  approuve: v => fais(() => { const d = S.demandes.find(x => x.id === v); return approuver(d, v); }), refuse: async v => { const d = S.demandes.find(x => x.id === v); if (await demandeOui('Refuser la demande ?', d.nom + ' ne verra rien.', 'Refuser')) fais(async () => { await K.oublieDemande(v); S.demandes = S.demandes.filter(x => x.id !== v); }, 'Demande refusée.'); },
-  ajoute: () => { const d = fenetre(`<h2>Ajouter une personne</h2>${champ('an', 'Nom')}${champ('ae', 'Adresse Microsoft 365', '', { t: 'email' })}${fin2('Ajouter')}`, { ok: async () => { const nom = val(d, 'an'), email = val(d, 'ae').toLowerCase(); if (!nom || !adresseOk(email)) return err(d, 'Indiquez un nom et une adresse valide.'); if (S.acces.personnes.some(p => p.email === email)) return err(d, 'Cette personne a déjà accès.'); await approuver({ nom, email }); if (S.vue !== 'acces') va('acces'); } }); },
+  approuve: v => { const x = S.demandes.find(y => y.id === v); if (x) formAcces(x.email, x.nom); }, refuse: async v => { const d = S.demandes.find(x => x.id === v); if (await demandeOui('Refuser la demande ?', d.nom + ' ne verra rien.', 'Refuser')) fais(async () => { await K.oublieDemande(v); S.demandes = S.demandes.filter(x => x.id !== v); }, 'Demande refusée.'); },
+  ajoute: () => { const d = fenetre(`<h2>Ajouter une personne</h2>${champ('an', 'Nom')}${champ('ae', 'Adresse Microsoft 365', '', { t: 'email' })}${fin2('Ajouter')}`, { ok: async () => { const nom = val(d, 'an'), email = val(d, 'ae').toLowerCase(); if (!nom || !adresseOk(email)) return err(d, 'Indiquez un nom et une adresse valide.'); if (S.acces.personnes.some(p => p.email === email)) return err(d, 'Cette personne a déjà accès.'); setTimeout(() => { va('acces'); formAcces(email, nom); }, 80); } }); },
   obox: (v, el) => acc(el.dataset.e, p => { p.boites = (p.boites || []).includes(v) ? p.boites.filter(x => x !== v) : [...(p.boites || []), v]; }, 'a changé les boîtes de ' + nomDe(el.dataset.e)),
   omod: async (v, el) => {
     const e = el.dataset.e, p = S.acces.personnes.find(x => x.email === e), ouvert = !p[v];

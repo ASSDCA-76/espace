@@ -44,6 +44,10 @@ Huit dossiers Outlook servent aussi de catégories (`CLASSEMENT` dans `js/outils
 
 Envoi programmé (l'heure de départ est confiée à Exchange), transmission d'une facture en un geste, raccourcis sur l'icône (`shortcuts` du manifeste).
 
+## Version 21
+
+Fiche d'accès : « Prévenir par email » envoie à la personne un message préparé selon ce qui lui est ouvert, depuis la boîte de l'administrateur, qui peut le relire. Coché pour un premier accès, décoché pour un changement. Rien ne part si le partage SharePoint a échoué. Une demande d'accès s'approuve avec la même fiche.
+
 ## Version 20
 
 - Annuaire (administrateurs) : comptes Microsoft 365 de l'association, recherche, filtre, comptes masqués. Autorisation déléguée `User.ReadBasic.All` (noms et adresses), demandée seulement à l'ouverture de cette page.

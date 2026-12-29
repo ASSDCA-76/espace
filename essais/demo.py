@@ -37,7 +37,7 @@ with sync_playwright() as p:
     nav(q,'Bilan'); q.wait_for_selector('.chiffres'); q.wait_for_timeout(200); q.screenshot(path='25-bilan.png'); nav(q,'Signature'); q.wait_for_selector('text=Classement automatique'); q.screenshot(path='26-modeles.png'); DELAI[0]=0
     # accès
     g.click('.demo >> text=Lucas'); g.wait_for_selector('text=Demande envoyée'); ok('non approuvé : rien', g.locator('#nav').count()==0 and 'mairie' not in g.content().lower()); g.screenshot(path='9-attente.png')
-    g.click('.demo >> text=Camille'); g.wait_for_selector('#nav'); nav(g,'Accès'); g.wait_for_selector('text=Demandes en attente'); g.screenshot(path='10-acces.png'); g.locator('.dem',has_text='Lucas').locator('text=Approuver').click(); g.wait_for_timeout(300); c=g.locator('.card',has_text='lucas@exemple.fr'); c.locator('text=Les Solidaires').click(); g.wait_for_timeout(200)
+    g.click('.demo >> text=Camille'); g.wait_for_selector('#nav'); nav(g,'Accès'); g.wait_for_selector('text=Demandes en attente'); g.screenshot(path='10-acces.png'); g.locator('.dem',has_text='Lucas').locator('text=Approuver').click(); g.click('dialog button[type=submit]'); g.wait_for_timeout(300); c=g.locator('.card',has_text='lucas@exemple.fr'); c.locator('text=Les Solidaires').click(); g.wait_for_timeout(200)
     g.click('.demo >> text=Lucas'); g.wait_for_selector('#nav'); g.wait_for_timeout(300); ok('approuvé : seulement sa boîte', g.locator('#nav a').count()==9); nav(g,'Messages'); g.wait_for_selector('.mi'); t=g.inner_text('#liste'); ok('ne voit pas la boîte de la présidence', 'Mairie' not in t and 'Nadia' in t); ok('pas de menu accès', g.locator('#nav >> text=Accès').count()==0)
     # téléphone et Fold
     for n,w,h in (('tel',390,844),('fold',884,1104)):
