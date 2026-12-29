@@ -25,6 +25,7 @@ class Srv:
         s.log.append((m,p,tok))
         E=lambda st,msg='': s.rep(r,{'error':{'message':msg}},st)
         if p=='/me': return s.rep(r,{'displayName':s.moi[0],'mail':s.moi[1]})
+        if p=='/users': return E(403,'consentement')
         if p.startswith('/sites/') and p.endswith('/drives'): return s.rep(r,{'value':[{'id':'DR','webUrl':'https://assdca76200.sharepoint.com/sites/intradoc/Documents%20partages'}]})
         if p.startswith('/sites/'): return s.rep(r,{'id':'SITE'})
         if p.startswith('/drives/DR'):
@@ -152,6 +153,6 @@ with sync_playwright() as pw:
     g.click('.gl >> text=Zoé Test'); g.wait_for_selector('.bul'); t=g.inner_text('.fils'); ok('Teams en texte simple, rien exécuté', 'Salut' in t and '🙂' in t and 'SYSTEME' not in t and g.evaluate('window.PIRATE')==None)
     ok('recherche par participant', '"participants:zoe@assdca.fr"' in S.q); g.fill('#tz','Bonjour <b>'); g.click('[data-bf=teams] button'); g.wait_for_selector('#toast >> text=envoyé dans Teams'); ok('message Teams envoyé en texte', S.chat=={'body':{'contentType':'text','content':'Bonjour <b>'}})
     # accès d'une collègue
-    g.goto(U+'#acces'); g.click('text=Ajouter une personne'); g.fill('#an','Zoé'); g.fill('#ae','zoe@assdca.fr'); g.click('dialog button[type=submit]'); g.wait_for_selector('text=zoe@assdca.fr'); ok('réunions non partagées à l approbation', not any('reunions' in f for f,_ in S.inv)); g.locator('.card',has_text='zoe@assdca.fr').locator('text=Réunions et échéances').click(); g.locator('dialog button[type=submit]').click(); g.wait_for_selector('#toast >> text=Écran ouvert'); ok('partage limité à ce fichier', [f.split('/')[-1] for f,_ in S.inv][-1]=='reunions.json')
+    g.goto(U+'#acces'); g.click("text=Choisir dans l'annuaire"); g.click('text=Ajouter avec son adresse'); g.fill('#an','Zoé'); g.fill('#ae','zoe@assdca.fr'); g.click('dialog button[type=submit]'); g.wait_for_selector('text=zoe@assdca.fr'); ok('réunions non partagées à l approbation', not any('reunions' in f for f,_ in S.inv)); g.locator('.card',has_text='zoe@assdca.fr').locator('text=Réunions et échéances').click(); g.locator('dialog button[type=submit]').click(); g.wait_for_selector('#toast >> text=Écran ouvert'); ok('partage limité à ce fichier', [f.split('/')[-1] for f,_ in S.inv][-1]=='reunions.json')
     ok('aucune adresse extérieure contactée', not S.dehors); br.close()
 print('erreurs:',[e for e in errs if '412' not in e and '404' not in e])

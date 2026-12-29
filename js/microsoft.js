@@ -9,6 +9,8 @@ const FICHIERS = ['User.Read', 'Files.ReadWrite.All'];
 const MAIL = ['Mail.ReadWrite', 'Mail.Send'];
 const AGENDA = ['Calendars.ReadWrite'];
 const TEAMS = ['Chat.Read', 'ChatMessage.Send'];
+// Nom et adresse des comptes seulement, demandé quand un administrateur ouvre l'annuaire
+const ANNUAIRE = ['User.ReadBasic.All'];
 const PARTAGE = ['Mail.ReadWrite.Shared', 'Mail.Send.Shared'];
 const DOSSIER_SUIVI = 'Espace ASSDCA - suivi';
 const CHAMPS = 'id,subject,from,toRecipients,receivedDateTime,sentDateTime,lastModifiedDateTime,isRead,isDraft,hasAttachments,conversationId,internetMessageId,bodyPreview,categories,webLink,parentFolderId';
@@ -55,7 +57,7 @@ const M = {
       throw { code: 'autorisation', scopes, msg: 'Microsoft 365 demande votre autorisation.', detail: ((/AADSTS\d+/.exec((e && (e.errorMessage || e.message)) || '') || [])[0]) || (e && (e.errorCode || e.name)) || '' };
     }
   },
-  autoriser(quoi) { return this.app.acquireTokenRedirect({ scopes: quoi === 'a' ? AGENDA : quoi === 't' ? TEAMS : quoi ? PARTAGE : MAIL, account: this.compte }); },
+  autoriser(quoi) { return this.app.acquireTokenRedirect({ scopes: quoi === 'a' ? AGENDA : quoi === 'u' ? ANNUAIRE : quoi === 't' ? TEAMS : quoi ? PARTAGE : MAIL, account: this.compte }); },
   async g(chemin, o = {}) {
     for (let essai = 0; ; essai++) {
       const t = await this.jeton(o.scopes || FICHIERS);
@@ -122,6 +124,14 @@ const M = {
     return ((r && r.value) || []).filter(f => /\.json$/.test(f.name)).map(f => { const u = (f.createdBy || {}).user || {}; return { id: f.id, nom: u.displayName || f.name, email: (u.email || f.name.replace(/\.json$/, '')).toLowerCase(), le: f.createdDateTime }; });
   },
   async oublieDemande(id) { const d = await this.biblio(); await this.g(`/drives/${d}/items/${id}`, { method: 'DELETE', vide: true }); },
+  // Comptes Microsoft 365 de l'association. Les invités extérieurs ne sont pas repris
+  async annuaire() {
+    const l = []; let u = '/users?$select=id,displayName,mail,userPrincipalName&$top=999';
+    for (let i = 0; u && i < 20; i++) { const r = await this.g(u, { scopes: ANNUAIRE }); l.push(...r.value); u = r['@odata.nextLink']; }
+    return l.filter(x => !/#EXT#/i.test(x.userPrincipalName || '')).map(x => ({ nom: x.displayName || x.mail || x.userPrincipalName, email: (x.mail || x.userPrincipalName || '').toLowerCase(), adresse: !!x.mail })).filter(x => x.email).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+  },
+  // Un administrateur de l'Espace doit pouvoir modifier la liste des accès
+  async ouvreAdmin(email) { const d = await this.biblio(); await this.g(`/drives/${d}/root:/${enc(CFG.dossierEspace)}:/invite`, { method: 'POST', headers: J, body: JSON.stringify({ recipients: [{ email }], roles: ['write'], requireSignIn: true, sendInvitation: false }) }); },
   // À l'approbation : lecture de l'Espace, modification des modèles seulement
   async ouvreDossier(email) {
     const d = await this.biblio();
@@ -131,7 +141,7 @@ const M = {
   // Renvoie les fichiers dont le partage n'a pas pu être fermé
   async fermeDossier(email) {
     const reste = [];
-    for (const n of FICH) { try { if (!await this.retirePartage(n, email)) reste.push(n); } catch (e) { reste.push(n); } }
+    for (const n of ['', ...FICH]) { try { if (!await this.retirePartage(n, email)) reste.push(n); } catch (e) { reste.push(n); } }
     return reste;
   },
   async droits(n, projet) {
@@ -145,7 +155,7 @@ const M = {
   // Vrai si la personne n'a plus aucun partage à son nom sur ce fichier
   async retirePartage(n, email) {
     const d = await this.biblio(), siens = async () => (await this.droits(n)).filter(p => p.email === email);
-    for (const p of await siens()) if (!p.herite && !p.proprio && !p.lien) await this.g(`/drives/${d}/root:/${enc(this.E(n))}:/permissions/${p.id}`, { method: 'DELETE' });
+    for (const p of await siens()) if (!p.herite && !p.proprio && !p.lien) await this.g(`/drives/${d}/root:/${enc(n ? this.E(n) : CFG.dossierEspace)}:/permissions/${p.id}`, { method: 'DELETE' });
     return !(await siens()).length;
   },
   async partages() { const o = {}; for (const n of ['', ...FICH]) o[n] = await this.droits(n); return o; },

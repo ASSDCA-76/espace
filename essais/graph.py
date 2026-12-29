@@ -25,6 +25,7 @@ class Srv:
         s.log.append((m,p,tok))
         E=lambda st,msg='': s.rep(r,{'error':{'message':msg}},st)
         if p=='/me': return s.rep(r,{'displayName':s.moi[0],'mail':s.moi[1]})
+        if p=='/users': return E(403,'consentement')
         if p.startswith('/sites/') and p.endswith('/drives'): return s.rep(r,{'value':[{'id':'DR','webUrl':'https://assdca76200.sharepoint.com/sites/intradoc/Documents%20partages'}]})
         if p.startswith('/sites/'): return s.rep(r,{'id':'SITE'})
         if p.startswith('/drives/DR'):

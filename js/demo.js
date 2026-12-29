@@ -69,6 +69,8 @@ const D = {
   async chatMessages(id) { return this.ch().find(x => x.id === id).l.map((y, i) => ({ id: String(i), date: y.d, de: P.find(p => p[0] === y.q)[1], moi: y.q === this.qui, texte: y.t })).reverse(); },
   async chatEnvoie(id, t) { this.ch().find(x => x.id === id).l.push({ q: this.qui, d: new Date().toISOString(), t }); this.garde(); },
   async oublieDemande(id) { this.db().demandes = this._d.demandes.filter(x => x.id !== id); this.garde(); },
+  async annuaire() { return [...P.map(x => ({ nom: x[1], email: x[2], adresse: true })), { nom: 'Copieur du siège', email: 'copieur@exemple.fr', adresse: true }, { nom: 'Communication', email: 'communication@exemple.fr', adresse: true }, ...['Paul Lenoir', 'Zoé Garnier', 'Nadia Faure'].map(n => ({ nom: n, email: n.split(' ')[0].toLowerCase().replace('é', 'e') + '@exemple.fr', adresse: true }))].sort((a, b) => a.nom.localeCompare(b.nom, 'fr')); },
+  async ouvreAdmin() {},
   async ouvreDossier() {}, async fermeDossier(email) { const d = this.db(); d.restes = (d.restes || []).filter(x => x.email !== email); this.garde(); return []; },
   async retirePartage(n, email) { await this.fermeDossier(email); return true; },
   async partages() { const d = this.db(); d.restes = d.restes || [{ nom: 'Paul Ancien', email: 'paul@exemple.fr' }]; const c = { nom: 'Camille Roy', email: 'camille@exemple.fr', ecrit: true, proprio: true }, m = { nom: 'Membres du site', email: '', groupe: true, ecrit: true, herite: true }; return { '': [c, m], 'acces.json': [c, m, ...d.restes.map(x => Object.assign({}, x, { ecrit: false }))], 'modeles.json': [c, m], 'reunions.json': [c, m] }; },

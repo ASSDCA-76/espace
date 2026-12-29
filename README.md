@@ -44,6 +44,12 @@ Huit dossiers Outlook servent aussi de catégories (`CLASSEMENT` dans `js/outils
 
 Envoi programmé (l'heure de départ est confiée à Exchange), transmission d'une facture en un geste, raccourcis sur l'icône (`shortcuts` du manifeste).
 
+## Version 20
+
+- Annuaire (administrateurs) : comptes Microsoft 365 de l'association, recherche, filtre, comptes masqués. Autorisation déléguée `User.ReadBasic.All` (noms et adresses), demandée seulement à l'ouverture de cette page.
+- Fiche d'accès : un administrateur donne ou retire l'accès, les boîtes et les écrans. Les partages SharePoint de l'Espace suivent, y compris pour un administrateur. Ce qui reste à faire ailleurs est affiché.
+- Les pages Annuaire et Accès ne s'affichent que pour un administrateur.
+
 ## Versions 18 et 19
 
 - Suivi : première lecture complète, puis seulement les fiches qui ont changé. Les réglages personnels sont toujours retrouvés, quel que soit le nombre d'emails suivis.
