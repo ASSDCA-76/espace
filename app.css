@@ -86,3 +86,5 @@ main.pg>.esp:first-child{margin-top:0}.noter{display:flex;gap:8px;align-items:fl
 @media(min-width:701px){#mail:not(.lkon) #lecture{display:flex}}@media(min-width:1401px){#mail #lecture{display:flex}}
 @media(max-width:700px){#mail.op:not(.lkon) #lecture{display:flex}#barre{margin:auto -14px 0}}
 @media print{#barre{display:none}}
+.fic{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 14px;margin:14px 0 0}.fic dt{color:#475467}.fic dd{margin:0;font-weight:600}.fic dd .mut{font-weight:400}.pas{cursor:default;flex-wrap:wrap}.pas .g{flex:1 1 200px}.pas .wrap{margin-left:auto}
+.ch.entre{flex-direction:row}.ch.entre .g{text-align:left}

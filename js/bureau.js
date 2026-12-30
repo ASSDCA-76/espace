@@ -2,7 +2,11 @@
 (function () {
 'use strict';
 const { esc, today, addDays, court, long, uid, initiales, clone, adresseOk, texteHtml, pluriel, plat } = window.O;
-const TYPES = ['Convention', 'Assurance', 'Agrément', 'Contrat', 'Subvention', 'Véhicule et matériel', 'Autre'];
+// Échéances suivies ici : ce que le conseil engage. Les véhicules et le matériel relèvent de la sécurité civile et sont dans Zeus
+const TYPES = ['Convention', 'Agrément'], VEHIC = 'Véhicule et matériel';
+const suivie = e => e.type !== VEHIC;
+// Au tri, sont cochés d'avance : les véhicules, et les assurances qui ne parlent pas d'un local ou de l'association
+const aRetirer = e => !suivie(e) || (e.type === 'Assurance' && !/local|locaux|boutique|batiment|responsabilite|association/.test(plat(e.titre)));
 const INST = ['Conseil d\'administration', 'Bureau', 'Assemblée générale', 'Réunion d\'équipe', 'Partenaires', 'Autre'];
 const RAPPEL = [['30', '1 mois avant'], ['60', '2 mois avant'], ['90', '3 mois avant'], ['180', '6 mois avant']];
 const VIDE = () => ({ version: 1, reunions: [], decisions: [], echeances: [], subventions: [], historique: [] });
@@ -24,12 +28,12 @@ async function lit() {
   catch (e) { S.bu = null; S.etatB = e.code === 403 ? 'Le partage du fichier des réunions n\'est pas encore fait pour vous. Demandez à un administrateur de fermer puis rouvrir votre accès « Réunions et échéances ».' : erreur(e); }
   rend();
 }
-async function change(fn, action) {
+async function change(fn, action, o) {
   if (!S.bu) throw { msg: 'Les réunions et échéances ne sont pas ouvertes.' };
   for (let i = 0; i < 4; i++) {
     const d = clone(S.bu); fn(d);
     d.historique = [{ q: new Date().toISOString(), par: S.moi.nom, action }, ...(d.historique || [])].slice(0, 300);
-    garde(S.bu, d);
+    garde(S.bu, d, o);
     try { S.buT = await K.ecrisBureau(d, S.buT); S.bu = d; return; }
     catch (e) { if (e.code !== 412) throw e; const r = await K.lisBureau(); S.bu = Object.assign(VIDE(), r.data); S.buT = r.etag; }
   }
@@ -39,7 +43,7 @@ const reunion = id => S.bu && S.bu.reunions.find(r => r.id === id);
 const surReunion = (id, fn, action) => change(d => { const r = d.reunions.find(x => x.id === id); if (!r) throw { msg: 'Cette réunion n\'existe plus.' }; fn(r, d); }, action);
 // Prochaine date utile d'une subvention : dépôt, puis bilan à rendre
 const suiteS = s => s.statut === 'prep' && s.limite ? { titre: 'Subvention à déposer : ' + s.financeur, date: s.limite } : s.statut === 'accordee' && s.bilan ? { titre: 'Bilan à rendre : ' + s.financeur, date: s.bilan } : null;
-const dates = () => S.bu ? [...S.bu.echeances, ...S.bu.subventions.map(s => { const x = suiteS(s); return x && Object.assign(x, { id: 's-' + s.id, type: 'Subvention', rappel: '45', resp: s.resp }); }).filter(Boolean)].filter(e => !e.clos) : [];
+const dates = () => S.bu ? [...S.bu.echeances.filter(suivie), ...S.bu.subventions.map(s => { const x = suiteS(s); return x && Object.assign(x, { id: 's-' + s.id, type: 'Subvention', rappel: '45', resp: s.resp }); }).filter(Boolean)].filter(e => !e.clos) : [];
 const alertes = () => S.bu ? dates().filter(e => jours(e.date) <= +(e.rappel || 60)).sort((a, b) => a.date < b.date ? -1 : 1) : [];
 const etatE = e => { const j = jours(e.date); return e.clos ? tag('Close', 'gry') : j < 0 ? tag('Dépassée', 'red') : j <= 15 ? tag(j ? 'Dans ' + pluriel(j, 'jour', 'jours') : 'Aujourd\'hui', 'red') : j <= +(e.rappel || 60) ? tag('Dans ' + pluriel(j, 'jour', 'jours'), 'org') : tag(date(e.date), 'gry'); };
 const date = d => new Date(d + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -122,7 +126,7 @@ function vReunions() {
   const o = ['decisions', 'echeances', 'subventions'].includes(S.arg) ? S.arg : 'liste', na = alertes().length;
   const B = { liste: ['reunionNew', 'Nouvelle réunion'], decisions: ['decision', 'Ajouter une décision'], echeances: ['ech', 'Ajouter une échéance'], subventions: ['sub', 'Ajouter une demande'] }[o];
   const T = { liste: 'Réunions', decisions: 'Décisions', echeances: 'Échéances', subventions: 'Subventions' }[o];
-  return `<header class="tete"><div><h1>${T}</h1><p class="mut">${o === 'echeances' && na ? pluriel(na, 'échéance à surveiller', 'échéances à surveiller') + '. ' : ''}Partagé avec les personnes à qui cet écran est ouvert.</p></div><button type="button" class="b1" data-a="${B[0]}" data-v="">${ic('plus', 18)}${B[1]}</button></header>
+  return `<header class="tete"><div><h1>${T}</h1><p class="mut">${o === 'echeances' && na ? pluriel(na, 'échéance à surveiller', 'échéances à surveiller') + '. ' : ''}${o === 'echeances' ? 'Conventions engagées par le conseil et agréments à renouveler.' : 'Partagé avec les personnes à qui cet écran est ouvert.'}</p></div><button type="button" class="b1" data-a="${B[0]}" data-v="">${ic('plus', 18)}${B[1]}</button></header>
   ${{ liste: vListeR, decisions: vDecisions, echeances: vEcheances, subventions: vSubventions }[o]()}`;
 }
 /* ---------- Subventions ---------- */
@@ -159,10 +163,18 @@ function vDecisions() {
 const dateFr = t => { const m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec((t || '').trim()); if (!m) return ''; const d = `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`, x = new Date(d + 'T12:00'); return !isNaN(x) && x.getDate() === +m[1] ? d : ''; };
 // Une échéance par ligne : intitulé ; type ; date ; rappel en jours ; note
 function formImport() {
-  const d = fenetre(`<h2>Coller une liste d'échéances</h2><p class="mut">Une par ligne : intitulé ; type ; date (jj/mm/aaaa) ; rappel en jours ; note. Vous vérifierez tout avant l'enregistrement.</p>${champ('hi', 'Liste', '', { t: 'texte', n: 9, max: 20000 })}${fin2('Vérifier')}`, { ok: () => {
-    const faux = [], l = val(d, 'hi').split('\n').map(x => x.trim()).filter(Boolean).map((x, i) => { const [titre, type, dt, r, ...n] = x.split(';').map(y => y.trim()), q = dateFr(dt); if (!titre || !q) { faux.push(i + 1); return null; } return { titre: titre.slice(0, 200), type: TYPES.includes(type) ? type : 'Autre', date: q, rappel: RAPPEL.some(y => y[0] === r) ? r : '60', note: n.join(' ; ').slice(0, 1000) }; }).filter(Boolean);
-    if (faux.length) return err(d, 'Intitulé ou date à corriger, ligne ' + faux.join(', ') + '.'); if (!l.length) return err(d, 'Collez au moins une ligne.');
+  const d = fenetre(`<h2>Coller une liste d'échéances</h2><p class="mut">Une par ligne : intitulé ; Convention ou Agrément ; date (jj/mm/aaaa) ; rappel en jours ; note. Vous vérifierez tout avant l'enregistrement.</p>${champ('hi', 'Liste', '', { t: 'texte', n: 9, max: 20000 })}${fin2('Vérifier')}`, { ok: () => {
+    const faux = [], zeus = [], l = val(d, 'hi').split('\n').map(x => x.trim()).filter(Boolean).map((x, i) => { const [titre, type, dt, r, ...n] = x.split(';').map(y => y.trim()), q = dateFr(dt); if (!titre || !q) { faux.push(i + 1); return null; } if (/v[ée]hicule|mat[ée]riel/i.test(type)) { zeus.push(i + 1); return null; } return { titre: titre.slice(0, 200), type: TYPES.find(y => plat(y) === plat(type)) || 'Convention', date: q, rappel: RAPPEL.some(y => y[0] === r) ? r : '60', note: n.join(' ; ').slice(0, 1000) }; }).filter(Boolean);
+    if (faux.length) return err(d, 'Intitulé ou date à corriger, ligne ' + faux.join(', ') + '.'); if (zeus.length) return err(d, 'Les véhicules et le matériel se suivent dans Zeus. À retirer, ligne ' + zeus.join(', ') + '.'); if (!l.length) return err(d, 'Collez au moins une ligne.');
     setTimeout(() => verifie(l), 0);
+  } });
+}
+function formTri() {
+  const l = S.bu.echeances.filter(e => !TYPES.includes(e.type)).sort((a, b) => aRetirer(b) - aRetirer(a) || (a.type < b.type ? -1 : a.type > b.type ? 1 : 0));
+  const d = fenetre(`<h2>Trier les échéances</h2><p class="mut">Cochez ce qui ne doit plus être suivi ici. Une copie de sécurité est faite avant. Les conventions et les agréments ne sont pas concernés.</p><div class="pile1">${l.map((e, i) => `<label class="case"><input type="checkbox" id="t${i}"${aRetirer(e) ? ' checked' : ''}><span>${esc(e.titre)}<br><span class="mut">${esc(e.type)}, ${date(e.date)}</span></span></label>`).join('')}</div>${fin2('Retirer les lignes cochées')}`, { ok: async () => {
+    const x = l.filter((e, i) => d.querySelector('#t' + i).checked).map(e => e.id); if (!x.length) return err(d, 'Cochez au moins une ligne.');
+    if (c.admin()) await c.sauve('-avant-tri'); else if (x.length > 2) return err(d, 'Seul un administrateur peut retirer plus de deux échéances à la fois.');
+    await change(b => { b.echeances = b.echeances.filter(e => !x.includes(e.id)); }, `a retiré ${pluriel(x.length, 'échéance', 'échéances')} du suivi`, { allowBulk: true }); dit(pluriel(x.length, 'échéance retirée.', 'échéances retirées.'));
   } });
 }
 function verifie(l) {
@@ -174,13 +186,13 @@ function verifie(l) {
   } });
 }
 function vEcheances() {
-  const l = S.bu.echeances.slice().sort((a, b) => (!!a.clos - !!b.clos) || (a.date < b.date ? -1 : 1));
-  return `<div class="wrap esp0"><button type="button" class="b2" data-a="echImport">Coller une liste</button></div><section class="card">${l.map(e => `<button type="button" class="li" data-a="ech" data-v="${e.id}"><span class="g"><b>${esc(e.titre)}</b><span class="mut">${esc(e.type)}, ${date(e.date)}${e.resp ? ', ' + esc(c.nomDe(e.resp)) : ''}</span></span>${etatE(e)}</button>`).join('') || '<p class="mut vide">Ajoutez vos conventions, assurances et agréments. L\'Espace vous prévient avant la date.</p>'}</section>`;
+  const hors = S.bu.echeances.filter(e => !TYPES.includes(e.type)), nv = hors.filter(e => !suivie(e)).length, l = S.bu.echeances.filter(suivie).sort((a, b) => (!!a.clos - !!b.clos) || (a.date < b.date ? -1 : 1));
+  return `${hors.length ? `<div class="avis esp0"><span>${nv ? pluriel(nv, 'échéance de véhicule n\'est plus suivie', 'échéances de véhicules ne sont plus suivies') + ' ici. Les véhicules relèvent de Zeus.' : pluriel(hors.length, 'échéance n\'est ni une convention ni un agrément', 'échéances ne sont ni des conventions ni des agréments') + '.'}</span><button type="button" class="b2" data-a="echTri">Faire le tri</button></div>` : ''}<div class="wrap esp0"><button type="button" class="b2" data-a="echImport">Coller une liste</button></div><section class="card">${l.map(e => `<button type="button" class="li" data-a="ech" data-v="${e.id}"><span class="g"><b>${esc(e.titre)}</b><span class="mut">${esc(e.type)}, ${date(e.date)}${e.resp ? ', ' + esc(c.nomDe(e.resp)) : ''}</span></span>${etatE(e)}</button>`).join('') || '<p class="mut vide">Ajoutez les conventions engagées par le conseil et les agréments à renouveler. L\'Espace vous prévient avant la date.</p>'}</section>`;
 }
 const quiB = () => S.acces.personnes.filter(p => p.acces === 'admin' || p.bureau);
 function formEch(id) {
   const e = S.bu.echeances.find(x => x.id === id) || { titre: '', type: TYPES[0], date: '', rappel: '60', resp: S.moi.email, lien: '', note: '' };
-  const d = fenetre(`<h2>${id ? 'Échéance' : 'Nouvelle échéance'}</h2>${champ('h1', 'Intitulé', e.titre, { max: 200, ph: 'Assurance des locaux' })}${champ('h2', 'Type', e.type, { o: TYPES.map(x => [x, x]) })}${champ('h3', 'Date de fin', e.date, { t: 'date' })}${champ('h4', 'Me prévenir', String(e.rappel), { o: RAPPEL })}${champ('h5', 'Responsable', e.resp, { o: [['', 'Tout le monde'], ...quiB().map(p => [p.email, p.nom])] })}${champ('h6', 'Lien vers le document (facultatif)', e.lien, { max: 900, ph: 'https://' })}${champ('h7', 'Note (facultatif)', e.note, { t: 'texte', n: 2, max: 1000 })}${(e.passees || []).length ? `<p class="mut">Dates précédentes : ${e.passees.map(date).join(', ')}.</p>` : ''}<p class="mut">Pour un renouvellement, changez simplement la date : l'ancienne est gardée.</p>${e.lien ? `<a class="b2" href="${esc(G.safeHref(e.lien))}" target="_blank" rel="noopener noreferrer">Ouvrir le document</a>` : ''}${fin2('Enregistrer', id ? `<button type="button" class="b3" id="hc">${e.clos ? 'Rouvrir' : 'Clore'}</button>` : '')}`, { ok: async () => {
+  const d = fenetre(`<h2>${id ? 'Échéance' : 'Nouvelle échéance'}</h2>${champ('h1', 'Intitulé', e.titre, { max: 200, ph: 'Convention avec la commune' })}${champ('h2', 'Type', e.type, { o: [...new Set([...TYPES, e.type])].map(x => [x, x]) })}${champ('h3', 'Date de fin', e.date, { t: 'date' })}${champ('h4', 'Me prévenir', String(e.rappel), { o: RAPPEL })}${champ('h5', 'Responsable', e.resp, { o: [['', 'Tout le monde'], ...quiB().map(p => [p.email, p.nom])] })}${champ('h6', 'Lien vers le document (facultatif)', e.lien, { max: 900, ph: 'https://' })}${champ('h7', 'Note (facultatif)', e.note, { t: 'texte', n: 2, max: 1000 })}${(e.passees || []).length ? `<p class="mut">Dates précédentes : ${e.passees.map(date).join(', ')}.</p>` : ''}<p class="mut">Pour un renouvellement, changez simplement la date : l'ancienne est gardée.</p>${e.lien ? `<a class="b2" href="${esc(G.safeHref(e.lien))}" target="_blank" rel="noopener noreferrer">Ouvrir le document</a>` : ''}${fin2('Enregistrer', id ? `<button type="button" class="b3" id="hc">${e.clos ? 'Rouvrir' : 'Clore'}</button>` : '')}`, { ok: async () => {
     const x = { titre: val(d, 'h1'), type: val(d, 'h2'), date: val(d, 'h3'), rappel: val(d, 'h4'), resp: val(d, 'h5'), lien: val(d, 'h6'), note: val(d, 'h7') }, g = x.lien && G.checkUrl(x.lien, true); if (!x.titre || !x.date) return err(d, 'Indiquez un intitulé et une date.'); if (g) return err(d, 'Lien refusé : ' + g + '.');
     await change(b => { const y = b.echeances.find(z => z.id === id); if (y) { if (y.date !== x.date) y.passees = [y.date, ...(y.passees || [])].slice(0, 12); Object.assign(y, x); if (x.date > today()) y.clos = false; } else b.echeances.push(Object.assign({ id: uid() }, x)); }, `a ${id ? 'modifié' : 'ajouté'} l'échéance « ${x.titre} »`); dit('Échéance enregistrée.');
   } });
@@ -322,6 +334,7 @@ const ouvre = (m) => { c.ferme(); S.trouve = [m]; S.cherche = m.sujet; va('messa
 const laNote = v => perso('notes').find(n => n.id === v) || { t: '' };
 const courte = t => t.split('\n')[0].slice(0, 200);
 const actions = {
+  echTri: formTri,
   noter: () => { const d = fenetre(`<h2>Noter vite</h2>${champ('nn', 'Votre note', '', { t: 'texte', n: 4, max: 2000 })}<p class="mut">Visible par vous seul, dans l\'accueil.</p>${fin2('Noter')}`, { ok: async () => await note(val(d, 'nn')) || err(d, 'Écrivez votre note.') }); d.querySelector('#nn').focus(); },
   noteVoir: v => { const n = laNote(v); fenetre(`<h2>Note du ${court(n.le)}</h2><p>${texteHtml(n.t)}</p><div class="wrap fin"><button type="button" class="b2" data-x>Fermer</button></div>`); },
   noteTache: v => { const n = laNote(v); c.formTache('', null, { titre: courte(n.t), note: n.t.length > 200 || n.t.includes('\n') ? n.t : '', ap: () => oteNote(v) }); },

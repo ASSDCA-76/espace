@@ -1,0 +1,40 @@
+# Conseil d'administration : candidature, mandat, parcours, présences, statuts, accès
+from nav import nav
+s=open('demo.py').read(); i=s.index("    g=nouvelle(1440,900); g.goto(U)")
+s=s[:i]+r'''
+    hid=lambda g: g.evaluate("document.querySelector('#toast').className=''"); env=lambda g: g.locator('dialog').last.locator('button[type=submit]').click()
+    def pose(g,l): [g.fill('#'+k,v) if t=='f' else g.check('#'+k) if t=='c' else g.select_option('#'+k,v) for t,k,v in l]
+    for w,h in ((390,844),(884,1104),(1440,900)):
+        g=nouvelle(w,h); T=lambda x: g.wait_for_selector('#toast >> text='+x); g.goto(U+'#conseil'); g.wait_for_selector('h1 >> text=Conseil d'); g.wait_for_selector('.li >> text=Rose Lambert'); t=g.inner_text('.pg'); ok('mandat et article', '27 janvier 2028' in t and 'article 13' in t and 'Aucun vice-président' in t and 'liens d' not in t.split('Réglages du conseil')[0]); hid(g); g.screenshot(path=f'c1-{w}.png',full_page=False)
+        g.click('[data-a=coRegles]'); g.wait_for_selector('dialog >> text=Trois séances manquées'); hid(g); g.screenshot(path=f'c2-{w}.png'); g.click('#rl'); T('Étape enregistrée'); ok('étape faite', 'fait le' in g.locator('.pas',has_text='rôle du conseil').inner_text() and 'à ajouter' in g.locator('.pas',has_text='règlement').inner_text())
+        # candidature
+        g.click('[data-a=coNeuf]'); g.click('#n1'); g.fill('#k1','Anne Petit'); g.fill('#k2','inconnue'); env(g); g.wait_for_selector('.err >> text=pas valide'); g.fill('#k2','claire@exemple.fr'); g.fill('#k3','2027-02-10'); env(g); T('Candidature enregistrée'); L=g.locator('.li',has_text='Anne Petit'); ok('hors délai', 'Hors délai' in L.inner_text() and '3 février 2027' in g.inner_text('.pg'))
+        L.click(); g.fill('#k3','2027-02-03'); [g.check('#k-'+k) for k in ('majeur','anciennete','cotisation')]; env(g); g.wait_for_timeout(150); ok('le 3 février passe, un salarié est à vérifier', 'Incomplète' in L.inner_text() and 'salarié' in L.inner_text()); L.click(); g.click('#kq'); g.wait_for_selector('dialog >> text=non recevable'); g.locator('dialog').last.locator('[data-x]').click(); g.wait_for_timeout(100); g.check('#k-nonSalarie'); g.click('#kq'); g.wait_for_selector('#m3'); 
+        # mandat
+        g.fill('#m3','2024-02-29'); g.locator('#m3').dispatch_event('change'); ok('quatre ans', g.input_value('#m4')=='2028-02-28'); g.fill('#m3','2026-02-13'); g.locator('#m3').dispatch_event('change'); g.select_option('#m5','president'); env(g); g.wait_for_selector('.err >> text=déjà tenue'); g.select_option('#m5','vice'); ok('pas de trésorier en 2024', g.locator('#m5 option',has_text='Trésorier').count()==0); g.fill('#m4','2031-02-13'); env(g); g.wait_for_selector('.err >> text=quatre ans'); g.fill('#m4','2030-02-13'); env(g); T('Mandat ouvert'); g.wait_for_selector('.fic'); ok('fiche ouverte', '13 février 2030' in g.inner_text('.fic') and 'ne peut pas encore ouvrir' in g.inner_text('.pg')); hid(g); g.screenshot(path=f'c3-{w}.png')
+        # accès
+        g.click("text=Ouvrir l'accès"); g.wait_for_selector('#gs'); ok('accès non coché', not g.is_checked('#gs')); g.check('#gs'); env(g); g.wait_for_timeout(500)
+        if g.locator('dialog').count(): g.click('dialog [data-x]')
+        ok('accès ouvert', g.locator('text=ne peut pas encore ouvrir').count()==0)
+        # présences
+        g.goto(U+'#conseil')
+        for n,q in enumerate(('2026-10-05','2026-11-09','2026-12-07')):
+            g.click('text=Noter les présences'); g.fill('#q0',q); g.locator('dialog select').nth(3).select_option('excuse' if n==0 else 'absent'); env(g); T('Présences enregistrées'); hid(g)
+        t=g.inner_text('.pg'); ok('deux absences, excuse non comptée', 'Anne Petit : 2 absences' in t and '3 séances notées' in t and 'Conseil valable' in t); g.screenshot(path=f'c4-{w}.png'); g.locator('.li',has_text='5 octobre').click(); g.locator('dialog select').nth(3).select_option('absent'); env(g); g.wait_for_timeout(200); ok('troisième absence', 'Anne Petit : 3 absences' in g.inner_text('.pg') and 'démissionnaire' in g.inner_text('.pg')); g.goto(U+'#jour'); g.wait_for_selector('.li >> text=3 absences sans excuse'); ok('signalé sur l accueil',True)
+        g.goto(U+'#reunions-echeances'); g.wait_for_selector('.avis >> text=Zeus'); hid(g); g.screenshot(path=f'c6-{w}.png'); g.click('[data-a=ech][data-v=""]'); ok('deux types seulement', g.locator('#h2 option').all_text_contents()==['Convention','Agrément']); g.click('dialog [data-x]'); g.click('text=Coller une liste'); g.fill('#hi','Camion ; Véhicule ; 04/12/2027'); env(g); g.wait_for_selector('.err >> text=Zeus'); g.click('dialog [data-x]')
+        g.click('text=Faire le tri'); v=g.locator('dialog label',has_text='véhicule').locator('input'); lo=g.locator('dialog label',has_text='Assurance des locaux').locator('input'); ok('véhicule coché, local gardé', v.is_checked() and not lo.is_checked()); g.screenshot(path=f'c7-{w}.png'); env(g); T('1 échéance retirée'); ok('copie de sécurité faite, local toujours suivi', g.evaluate("JSON.parse(localStorage.getItem('assdca_espace_demo')).copies.some(c=>c.nom.includes('avant-tri'))") and g.locator('.li >> text=Assurance des locaux').count()==1 and g.locator('.avis >> text=Zeus').count()==0)
+        g.goto(U+'#conseil'); g.click('text=Noter les présences'); g.fill('#q0','2027-01-05'); env(g); g.wait_for_selector('.err >> text=après la séance'); g.click('dialog [data-x]')
+        # réglages
+        g.click('text=Modifier les réglages'); g.fill('#g-ri','http://x.fr/ri'); env(g); g.wait_for_selector('.err >> text=https'); g.fill('#g-ri','https://assdca76200.sharepoint.com/ri.pdf'); g.check('#g3'); g.select_option('#g2','2027'); env(g); g.wait_for_selector('dialog >> text=a voté les nouveaux'); env(g); T('Réglages enregistrés'); t=g.inner_text('.pg'); ok('articles des nouveaux statuts, à relire', 'article 18' in t and 'Article 23' in t and '0 sur 6' in t)
+        g.click('[data-a=coInt]'); env(g); g.wait_for_selector('.err'); g.check('#i0'); env(g); T('Déclaration enregistrée'); ok('déclaration', '1 sur 6' in g.inner_text('.pg'))
+        g.locator('.li',has_text='Hugo Bernard').click(); g.click("text=Préparer l'email d'accueil"); g.wait_for_selector('#et'); m=g.input_value('#et'); ok('email préparé, non envoyé', g.input_value('#ea')=='hugo@exemple.fr' and 'Bonjour Hugo' in m and '#conseil' in m); g.click('dialog [data-x]'); g.wait_for_timeout(200)
+        if g.locator('dialog').count(): g.locator('dialog').last.locator('button[type=submit]').click()
+        ok('sans débordement', g.evaluate('document.documentElement.scrollWidth<=innerWidth && document.querySelector(".pg").scrollWidth<=document.querySelector(".pg").clientWidth'))
+        # la personne élue
+        g.click('.demo >> text=Claire'); g.wait_for_timeout(500); g.goto(U+'#conseil'); g.wait_for_selector('h2 >> text=Mes premiers pas'); t=g.inner_text('.pg'); ok('elle voit son mandat, pas la gestion', '13 février 2030' in t and 'Candidatures' not in t and 'Présences' not in t and 'étape restante' not in t and g.locator('[data-a=coMod],[data-a=coF],[data-a=coReg]').count()==0); hid(g); g.screenshot(path=f'c5-{w}.png'); g.locator('.pas',has_text='Lire les statuts').locator('text=C\'est fait').click(); T('Étape enregistrée'); ok('son étape', '1 sur 6' in g.inner_text('.pg')); g.goto(U+'#conseil-m-a1'); g.wait_for_timeout(300); ok('pas la fiche d un autre', g.locator('text=Fin de mandat').count()==0)
+        g.click('.demo >> text=Camille'); g.wait_for_timeout(500); g.goto(U+'#conseil'); g.locator('button.li',has_text='mandat jusqu').filter(has_text='Anne').click(); ok('progression vue par l administrateur', '1 sur 6' in g.inner_text('.pg')); g.click('text=Fin de mandat'); g.select_option('#f1','demission'); env(g); g.wait_for_selector('dialog >> text=Fermer aussi son accès'); env(g); g.wait_for_timeout(500); ok('fiche effacée', 'Anne Petit' not in g.inner_text('.pg')); g.click('.demo >> text=Claire'); g.wait_for_timeout(500); g.goto(U+'#conseil'); g.wait_for_timeout(300); ok('accès refermé', g.locator('text=Membres du conseil').count()==0)
+        hid(g)
+    b.close()
+print('erreurs:',errs)
+'''
+exec(s)

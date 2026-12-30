@@ -44,6 +44,12 @@ Huit dossiers Outlook servent aussi de catégories (`CLASSEMENT` dans `js/outils
 
 Envoi programmé (l'heure de départ est confiée à Exchange), transmission d'une facture en un geste, raccourcis sur l'icône (`shortcuts` du manifeste).
 
+## Version 24
+
+Page « Conseil » (menu Association) : candidatures et conditions, mandats, fonctions, parcours d'accueil d'un administrateur, présences et règle des trois absences. Les articles viennent de `STATUTS` dans `js/conseil.js` : statuts de 2024, et statuts révisés à activer seulement après leur vote. Données dans `conseil.json`, partagé avec les seules personnes à qui l'écran « Conseil d'administration » est ouvert. Les convocations restent dans Zeus. La déclaration de liens d'intérêts, absente des statuts, est arrêtée par défaut.
+
+Échéances : seulement les conventions engagées par le conseil et les agréments. Les véhicules et le matériel relèvent de Zeus : ils ne sont plus affichés ni signalés, et « Faire le tri » les retire après une copie de sécurité.
+
 ## Version 23.3
 
 - Liste : les emails d'un même échange tiennent sur une ligne, avec leur nombre. Replié, un geste ou une sélection vise tout l'échange, sauf les emails envoyés ; déplié, chaque email se traite seul.

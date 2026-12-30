@@ -1,7 +1,7 @@
 from nav import nav
 s=open('demo.py').read(); i=s.index("    g=nouvelle(1440,900); g.goto(U)")
 s=s[:i]+r'''
-    LI="""Contrôle du camion ; Véhicule et matériel ; 04/12/2026 ; 60 ; À vérifier
+    LI="""Contrôle du camion ; Convention ; 04/12/2026 ; 60 ; À vérifier
 Assurance des locaux ; Assurance ; 31/12/2027 ; 60
 Bail du local ; Contrat ; 30/06/2028 ; 180 ; Préavis ; six mois"""
     for w,h in ((390,844),(884,1104),(1440,900)):

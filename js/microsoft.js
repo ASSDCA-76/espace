@@ -16,7 +16,7 @@ const DOSSIER_SUIVI = 'Espace ASSDCA - suivi';
 const CHAMPS = 'id,subject,from,toRecipients,receivedDateTime,sentDateTime,lastModifiedDateTime,isRead,isDraft,hasAttachments,conversationId,internetMessageId,bodyPreview,categories,webLink,parentFolderId';
 const J = { 'Content-Type': 'application/json' };
 const REPERE = '<div id="espace-cite"><br></div>';
-const FICH = ['acces.json', 'modeles.json', 'reunions.json'];
+const FICH = ['acces.json', 'modeles.json', 'reunions.json', 'conseil.json'];
 const decode0 = t => { let c = t.replace(/&amp;/gi, '&'); try { c += decodeURIComponent(c.replace(/%(?![0-9a-f]{2})/gi, '%25')); } catch (e) { /* texte gardé tel quel */ } return c.toLowerCase(); };
 const PERSO = ['signature', 'notes', 'engagements', 'habitudes', 'ecartes', 'programmes', 'facture', 'nouveaux', 'alertes', 'classement', 'visite'];
 // Marque posée sur les rappels de l'Espace, pour ne jamais toucher aux autres rendez-vous
@@ -109,12 +109,15 @@ const M = {
   ecrisModeles(d, t) { return this.ecris(this.E('modeles.json'), d, t); },
   lisBureau() { return this.lis(this.E('reunions.json')); },
   ecrisBureau(d, t) { return this.ecris(this.E('reunions.json'), d, t); },
-  // Réunions, décisions et échéances : fichier partagé seulement avec les personnes à qui l'écran est ouvert
-  async partageBureau(email, ouvert) {
-    const d = await this.biblio(), f = `/drives/${d}/root:/${enc(this.E('reunions.json'))}:`;
-    if (ouvert) return this.g(f + '/invite', { method: 'POST', headers: J, body: JSON.stringify({ recipients: [{ email }], roles: ['write'], requireSignIn: true, sendInvitation: false }) });
-    return this.retirePartage('reunions.json', email);
+  lisConseil() { return this.lis(this.E('conseil.json')); },
+  ecrisConseil(d, t) { return this.ecris(this.E('conseil.json'), d, t); },
+  // Réunions et conseil : chaque fichier n'est partagé qu'avec les personnes à qui l'écran est ouvert
+  async partageFichier(n, email, ouvert) {
+    if (!ouvert) return this.retirePartage(n, email);
+    const d = await this.biblio(); return this.g(`/drives/${d}/root:/${enc(this.E(n))}:/invite`, { method: 'POST', headers: J, body: JSON.stringify({ recipients: [{ email }], roles: ['write'], requireSignIn: true, sendInvitation: false }) });
   },
+  partageBureau(email, ouvert) { return this.partageFichier('reunions.json', email, ouvert); },
+  partageConseil(email, ouvert) { return this.partageFichier('conseil.json', email, ouvert); },
   async demande(u) {
     const n = 'Demandes/' + u.email.replace(/[^a-z0-9@._-]/gi, '_') + '.json';
     try { await this.ecris(this.E(n), { nom: u.nom, email: u.email, le: new Date().toISOString() }, null); return true; }
