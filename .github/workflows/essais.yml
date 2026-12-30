@@ -1,6 +1,8 @@
 name: Essais automatiques
+# Les essais ont lieu sur « essai », avant la mise en ligne. « main » reçoit ensuite exactement la même version : inutile de les refaire
 on:
   push:
+    branches-ignore: [main]
   workflow_dispatch:
 permissions:
   contents: read
