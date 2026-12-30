@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const { esc, today, addDays, court, long, uid, initiales, clone, taille, adresses, adresseOk, texteHtml, pluriel, nettoie, monte, lignes, commun, signe, imageOk, carte, classique, plat } = window.O;
-const CFG = window.APP_CONFIG || {}, DEMO = !CFG.clientId, K = DEMO ? window.DEMO : window.MICROSOFT, VERSION = 22;
+const CFG = window.APP_CONFIG || {}, DEMO = !CFG.clientId, K = DEMO ? window.DEMO : window.MICROSOFT, VERSION = 23;
 const $ = s => document.querySelector(s);
 
 /* ---------- Référentiels ---------- */
@@ -491,18 +491,27 @@ function vAcces() {
 
 /* ---------- Alertes : rappels posés dans l'agenda Outlook, qui font sonner le téléphone même si l'Espace est fermé ---------- */
 const TYPA = { ech: ['Échéances et subventions', 'Au premier rappel, puis 7 jours et la veille.'], reu: ['Réunions à préparer', 'La veille.'], tac: ['Mes tâches de projet', 'La veille de l\'échéance.'], plus: ['Emails « Plus tard »', 'Le jour choisi.'], att: ['Relances et engagements', 'Le jour prévu.'] };
-const regA = () => (S.suivi.moi || {}).alertes || {}, ouiA = k => (regA().types || {})[k] !== false, heureA = () => regA().heure || '08:30';
+const regA = () => (S.suivi.moi || {}).alertes || {}, ouiA = k => (regA().types || {})[k] !== false, heureA = () => regA().heure || '10:00';
+// Jours sans alerte : vacances et, si on le souhaite, week-ends
+const congeA = () => { const c = regA().conge; return c && c.de && c.a && c.a >= today() ? c : null; };
+const reposA = j => { const c = congeA(); return !!(c && j >= c.de && j <= c.a) || (!!regA().we && [0, 6].includes(new Date(j + 'T12:00').getDay())); };
+// L'alerte attend le premier jour travaillé. Si c'était trop tard pour l'échéance, elle passe au dernier jour avant le repos
+function jourA(j, limite) {
+  if (!reposA(j)) return j; const va3 = pas => { let x = j; for (let i = 0; i < 400 && reposA(x); i++) x = addDays(x, pas); return x; }, apres = va3(1); if (!limite || apres <= limite) return apres;
+  const avant = va3(-1); return avant + 'T' + heureA() > paris() ? avant : apres;
+}
+const dansA = (j, date) => { const n = Math.round((new Date(date + 'T12:00') - new Date(j + 'T12:00')) / 864e5); return n < 0 ? 'Date passée' : n === 0 ? 'Aujourd\'hui' : n === 1 ? 'Demain' : 'Dans ' + n + ' jours'; };
 const paris = (d = new Date()) => d.toLocaleString('sv-SE', { timeZone: 'Europe/Paris' }).replace(' ', 'T').slice(0, 16);
 const changeA = async fn => { S.suivi.moi = S.suivi.moi || {}; S.suivi.moi.alertes = await K.ecrisSuivi(MOI, 'alertes', fn); };
 // Une source qui n'a pas pu être lue ne fait jamais supprimer ses alertes
 const pretA = () => ({ ech: !BU.peut() || S.etatB === 'ok', reu: !BU.peut() || S.etatB === 'ok', tac: !S.pers.projets || S.etatP === 'ok', plus: S.etat.moi === 'ok', att: S.etat.moi === 'ok' });
 function vouluA() {
-  const l = [], mnt = paris(), fin3 = addDays(today(), 120), u = location.origin + location.pathname.replace(/index\.html$/, ''), pose = (k, id, n, j, t, h = '') => { const q = j + 'T' + heureA(); if (ouiA(k) && j <= fin3 && q > mnt) l.push({ k: [k, id, n].join(':'), q, t: t.slice(0, 200), b: 'Alerte de l\'Espace ASSDCA.\n' + u + (h ? '#' + h : '') }); };
+  const l = [], mnt = paris(), fin3 = addDays(today(), 120), u = location.origin + location.pathname.replace(/index\.html$/, ''), pose = (k, id, n, j0, t0, h = '', limite = '') => { const j = jourA(j0, limite), q = j + 'T' + heureA(), t = limite ? dansA(j, limite) + ' : ' + t0 : t0; if (ouiA(k) && j <= fin3 && q > mnt) l.push({ k: [k, id, n].join(':'), q, t: t.slice(0, 200), b: 'Alerte de l\'Espace ASSDCA.\n' + u + (h ? '#' + h : '') }); };
   if (S.bu && BU.peut()) {
-    BU.dates().filter(e => !e.resp || e.resp === S.moi.email).forEach(e => { const vus3 = new Set(); [[+(e.rappel || 60), 'r'], [7, 's'], [1, 'v']].forEach(([n, c]) => { const j = addDays(e.date, -n); if (vus3.has(j)) return; vus3.add(j); pose('ech', e.id, c, j, `${n === 1 ? 'Demain' : 'Dans ' + n + ' jours'} : ${e.titre}`, e.type === 'Subvention' && String(e.id).startsWith('s-') ? 'reunions-subventions' : 'reunions-echeances'); }); });
-    S.bu.reunions.filter(x => x.statut !== 'close' && x.date).forEach(x => pose('reu', x.id, 'v', addDays(x.date, -1), 'Réunion demain : ' + x.titre, 'reunions'));
+    BU.dates().filter(e => !e.resp || e.resp === S.moi.email).forEach(e => { const vus3 = new Set(); [[+(e.rappel || 60), 'r'], [7, 's'], [1, 'v']].forEach(([n, c]) => { const j0 = addDays(e.date, -n), j = jourA(j0, e.date); if (vus3.has(j)) return; vus3.add(j); pose('ech', e.id, c, j0, e.titre, e.type === 'Subvention' && String(e.id).startsWith('s-') ? 'reunions-subventions' : 'reunions-echeances', e.date); }); });
+    S.bu.reunions.filter(x => x.statut !== 'close' && x.date).forEach(x => pose('reu', x.id, 'v', addDays(x.date, -1), 'réunion, ' + x.titre, 'reunions', x.date));
   }
-  (S.proj || []).forEach(p => (p.data.taches || []).forEach(t => { const f = t.statut !== 'termine' && t.respId === S.projMoi && S.projMoi && fin(t); if (f) pose('tac', t.id, 'v', addDays(f, -1), 'À finir demain : ' + t.titre, 'projets'); }));
+  (S.proj || []).forEach(p => (p.data.taches || []).forEach(t => { const f = t.statut !== 'termine' && t.respId === S.projMoi && S.projMoi && fin(t); if (f) pose('tac', t.id, 'v', addDays(f, -1), 'à finir, ' + t.titre, 'projets', f); }));
   Object.entries(S.suivi.moi || {}).forEach(([c, f]) => { if (f && f.revient && f.m && f.st !== 'traite') pose('plus', c.slice(0, 120), '', f.revient, 'Email à reprendre : ' + f.m.sujet, 'messages'); });
   (((S.suivi.moi || {}).engagements || {}).l || []).filter(e => !e.fait && e.avant).forEach(e => pose('att', e.id, '', e.avant, (e.sens === 'dois' ? 'Promis à ' : 'À relancer, ') + e.qui + ' : ' + e.quoi, 'attentes'));
   return l.sort((a, b) => a.q < b.q ? -1 : 1).slice(0, 200);
@@ -531,7 +540,10 @@ function vAlertes() {
   return `${tete}${S.koA ? `<div class="avis mal"><span>Les alertes n'ont pas pu être mises à jour. ${esc(S.koA)}</span></div>` : ''}
   <section class="card"><div class="ch entre"><span class="g"><b>${on ? 'Alertes actives' : 'Alertes arrêtées'}</b><span class="mut">${on ? 'Elles se mettent à jour quand l\'Espace est ouvert.' : 'Rien n\'est ajouté à votre agenda pour l\'instant.'}</span></span><button type="button" class="${on ? 'b2' : 'b1'}" data-a="alOn">${on ? 'Arrêter' : 'Activer'}</button></div></section>
   <h2 class="esp">Vérifier sur votre téléphone</h2><section class="card pad"><ol class="etapes"><li>Installez Outlook sur le téléphone, avec votre compte de l'association.</li><li>Dans Outlook, autorisez les notifications du calendrier.</li><li>Touchez le bouton ci-dessous, puis verrouillez le téléphone.</li></ol><div class="wrap"><button type="button" class="b1" data-a="alTest">Me faire sonner dans 3 minutes</button></div></section>
-  ${on ? `<h2 class="esp">Ce qui vous alerte</h2><section class="card pad"><div class="pile1">${Object.entries(TYPA).filter(([k]) => (k === 'ech' || k === 'reu' ? BU.peut() : k === 'tac' ? S.pers.projets : true)).map(([k, [t, a]]) => `<label class="case"><input type="checkbox" data-c="alT" data-v="${k}"${ouiA(k) ? ' checked' : ''}><span>${t}<br><span class="mut">${a}</span></span></label>`).join('')}</div><label for="alh">Heure des alertes</label><select id="alh" data-c="alH">${['07:00', '07:30', '08:00', '08:30', '09:00', '12:00', '18:00', '20:00'].map(h => `<option value="${h}"${h === heureA() ? ' selected' : ''}>${h.replace(':', ' h ')}</option>`).join('')}</select></section>
+  ${on ? `<h2 class="esp">Ce qui vous alerte</h2><section class="card pad"><div class="pile1">${Object.entries(TYPA).filter(([k]) => (k === 'ech' || k === 'reu' ? BU.peut() : k === 'tac' ? S.pers.projets : true)).map(([k, [t, a]]) => `<label class="case"><input type="checkbox" data-c="alT" data-v="${k}"${ouiA(k) ? ' checked' : ''}><span>${t}<br><span class="mut">${a}</span></span></label>`).join('')}</div><label for="alh">Heure des alertes</label><input type="time" id="alh" data-c="alH" value="${heureA()}"></section>
+  <h2 class="esp">Vacances et repos</h2><section class="card pad">${congeA() ? `<p><b>Aucune alerte du ${court(congeA().de)} au ${court(congeA().a)}</b></p><div class="wrap"><button type="button" class="b2" data-a="alCongeX">Reprendre les alertes</button></div>` : `<div class="deuxs"><div>${champ('acd', 'Aucune alerte du', '', { t: 'date' })}</div><div>${champ('aca', 'Jusqu\'au (inclus)', '', { t: 'date' })}</div></div><div class="wrap"><button type="button" class="b1" data-a="alConge">Couper les alertes</button></div>`}
+  <label class="case"><input type="checkbox" data-c="alW"${regA().we ? ' checked' : ''}><span>Aucune alerte le week-end</span></label>
+  <p class="mut">Les alertes de ces jours-là attendent votre retour. Si une date tombe pendant votre absence, vous êtes prévenu juste avant de partir.</p></section>
   <h2 class="esp">Prochaines alertes</h2><section class="card">${l.slice(0, 8).map(x => `<div class="li"><span class="g"><b>${esc(x.t)}</b><span class="mut">${court(x.q)} à ${x.q.slice(11).replace(':', ' h ')}</span></span></div>`).join('') || '<p class="mut vide">Aucune alerte dans les quatre prochains mois.</p>'}${l.length > 8 ? `<p class="mut vide">Et ${l.length - 8} de plus dans les quatre prochains mois.</p>` : ''}</section>` : ''}
   <p class="mut esp">Pour les nouveaux emails, c'est Outlook qui sonne : réglez-le dans ses notifications. Quand un collègue vous confie un email ou vous demande une validation, vous recevez aussi un email.</p>`;
 }
@@ -1263,6 +1275,8 @@ const A = {
   role: async v => { const p = S.acces.personnes.find(x => x.email === v), a = p.acces !== 'admin'; if (await demandeOui(a ? 'Nommer administrateur ?' : 'Retirer l\'administration ?', a ? p.nom + ' pourra ouvrir et retirer des accès, et modifier le dossier « Application Espace » dans SharePoint.' : p.nom + ' redeviendra un membre simple.', 'Confirmer')) fais(async () => finAcces(p.nom, await poseAcces(v, p.nom, Object.assign({}, p, { acces: a ? 'admin' : 'membre' })))); },
   retire: async v => { const p = S.acces.personnes.find(x => x.email === v); if (await demandeOui('Retirer l\'accès ?', p.nom + ' ne verra plus rien dans l\'Espace. Ses droits sur les boîtes partagées se retirent aussi dans Microsoft 365.', 'Retirer')) fais(async () => finAcces(p.nom, await poseAcces(v, p.nom, { acces: 'aucun' }), true)); },
   alOn: () => fais(async () => { const on = !regA().on; if (!on) { while (enA) await new Promise(z => setTimeout(z, 200)); await changeA(f => { f.on = false; f.poses = []; }); for (const x of await K.alertesLis()) await K.alerteOte(x.id); S.sigA = null; dit('Alertes arrêtées, rappels retirés de l\'agenda.'); return; } await changeA(f => { f.on = true; f.poses = []; }); S.sigA = null; await synchroA(true); dit('Alertes actives.'); }),
+  alConge: () => { const de = $('#acd').value, a = $('#aca').value; if (!de || !a) return dit('Indiquez les deux dates.', { mal: 1 }); if (a < de || a < today()) return dit('La date de fin doit être après la date de début, et à venir.', { mal: 1 }); if (addDays(de, 366) < a) return dit('Choisissez une période d\'un an au plus.', { mal: 1 }); fais(async () => { await changeA(f => { f.conge = { de, a }; }); await synchroA(true); rend(); }, 'Aucune alerte du ' + court(de) + ' au ' + court(a)); },
+  alCongeX: () => fais(async () => { await changeA(f => { delete f.conge; }); await synchroA(true); rend(); }, 'Les alertes reprennent.'),
   alTest: () => fais(async () => { const q = paris(new Date(Date.now() + 18e4 + 3e4)); await K.alertePose({ k: 'test:' + uid() + ':', q, t: 'Essai d\'alerte de l\'Espace ASSDCA', b: 'Si votre téléphone a sonné, tout est bien réglé.' }); dit('Alerte posée pour ' + q.slice(11).replace(':', ' h ') + '. Verrouillez le téléphone et attendez.'); }),
   annuL: () => litAnnuaire(), annuF: v => { S.fAnnu = v; S.maxAnnu = 60; rend(); }, annuPlus: () => { S.maxAnnu = (S.maxAnnu || 60) + 100; rend(); }, annuP: v => formAcces(v),
   copTout: () => { S.copTout = true; rend(); }, partages: () => fais(voirPartages), copie: () => fais(async () => { await sauve(); }, 'Copie de sécurité créée.'), copieR: v => fais(() => formRetour(v)),
@@ -1275,7 +1289,8 @@ document.addEventListener('change', e => {
   const c = e.target.dataset && e.target.dataset.c, v = e.target.value; if (!c) return;
   if (c === 'filtre') { S.multi = null; S.filtre = v; S.trouve = null; S.cherche = ''; if (DOSS.includes(v)) litDossier(v); else if (v.startsWith('f:')) { const [bf, id] = cible(); litDossier(id, bf); } rend(); }
   if (c === 'alT') { const k = e.target.dataset.v, on = e.target.checked; fais(async () => { await changeA(f => { f.types = Object.assign({}, f.types, { [k]: on }); if (on) f.poses = (f.poses || []).filter(x => !x.startsWith(k + ':')); }); await synchroA(true); }, 'Réglage enregistré.'); }
-  if (c === 'alH') fais(async () => { await changeA(f => { f.heure = v; }); await synchroA(true); }, 'Heure enregistrée.');
+  if (c === 'alW') { const on = e.target.checked; fais(async () => { await changeA(f => { f.we = on; }); await synchroA(true); rend(); }, 'Réglage enregistré.'); }
+  if (c === 'alH' && /^\d\d:\d\d$/.test(v)) fais(async () => { await changeA(f => { f.heure = v; }); await synchroA(true); }, 'Heure enregistrée.');
   if (c === 'cat') { S.cat = v; rend(); }
   if (c === 'plan') { S.plan.choix[e.target.dataset.v] = v; rend(); } if (c === 'arch') { S.arch.g.find(x => x.k === e.target.dataset.v).choix = v; rend(); } if (c === 'tri') { S.tri.choix[e.target.dataset.v] = v; rend(); }
   if (c === 'resp') suisCour(f => { f.resp = v; }); if (c === 'rel') suisCour(f => { f.rel = v; if (f.st === 'traite' && v) f.st = 'attente'; }); if (c === 'lp') suisCour(f => { f.proj = v; });
