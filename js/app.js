@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const { esc, today, addDays, court, long, uid, initiales, clone, taille, adresses, adresseOk, texteHtml, pluriel, nettoie, monte, lignes, commun, signe, imageOk, carte, classique, plat } = window.O;
-const CFG = window.APP_CONFIG || {}, DEMO = !CFG.clientId, K = DEMO ? window.DEMO : window.MICROSOFT, VERSION = '23.1';
+const CFG = window.APP_CONFIG || {}, DEMO = !CFG.clientId, K = DEMO ? window.DEMO : window.MICROSOFT, VERSION = '23.2';
 const $ = s => document.querySelector(s);
 
 /* ---------- Référentiels ---------- */
@@ -147,7 +147,7 @@ const heure = r => r.jour ? 'Journée' : r.de.slice(11, 16).replace(':', ' h ');
 async function litTout() {
   S.charge = true;
   await Promise.all([...boites().map(b => litBoite(b)), S.pers.projets ? litProjets() : 0, S.pers.com ? litCom() : 0, litAgenda(), BU.lit()]);
-  S.charge = false; S.maj = new Date(); rend(); sigAuto();
+  S.charge = false; S.maj = new Date(); rend(); sigAuto(); visiteAuto();
 }
 const litDossiers = b => K.dossiers(b).then(l => { S.dossiers[b.id] = l; if (b.id === 'moi') { S.dosLu = true; majHuit(); } rend(); }).catch(() => {});
 async function litBoite(b) {
@@ -349,10 +349,10 @@ function rendPop(gs) {
   const l = (i, t, a, v = '') => `<button type="button" class="gr" data-a="${a}" data-v="${v}">${ic(i)}<span>${t}</span></button>`, r = gs.find(g => g[0] === 'reglages');
   $('#pop').className = S.pop;
   peins('pop', S.pop === 'creer' ? `<div class="pan" role="group" aria-label="Créer"><b class="tt">Créer</b>${[l('messages', 'Email', 'ecrire'), (S.proj || []).length && l('tache', 'Tâche', 'tache'), S.etatA === 'ok' && l('agenda', 'Rendez-vous', 'rdv'), l('note', 'Note', 'noter'), S.com && redige() && l('com', 'Publication', 'pubNew'), l('attentes', 'Attente', 'eng'), BU.peut() && S.bu && l('reunions', 'Réunion', 'reunionNew'), BU.peut() && S.bu && l('agenda', 'Échéance', 'ech')].filter(Boolean).join('')}</div>`
-    : S.pop === 'compte' ? `<div class="pan" role="group" aria-label="Mon compte et réglages"><b class="tt">${esc(S.moi.nom)}</b>${r[3].map(p => `<a class="gr" href="#${p[0]}">${ic(p[0])}<span>${p[1]}</span>${p[2] ? `<span class="n">${p[2]}</span>` : ''}</a>`).join('')}${l('tout', 'Zeus et autres outils', 'va', 'chercher')}${l('sortie', 'Se déconnecter', 'logout')}<p class="mut">Version ${VERSION}</p></div>` : '');
+    : S.pop === 'compte' ? `<div class="pan" role="group" aria-label="Mon compte et réglages"><b class="tt">${esc(S.moi.nom)}</b>${r[3].map(p => `<a class="gr" href="#${p[0]}">${ic(p[0])}<span>${p[1]}</span>${p[2] ? `<span class="n">${p[2]}</span>` : ''}</a>`).join('')}${l('tout', 'Zeus et autres outils', 'va', 'chercher')}${l('jour', 'Revoir la visite guidée', 'visite')}${l('sortie', 'Se déconnecter', 'logout')}<p class="mut">Version ${VERSION}</p></div>` : '');
 }
 const popFerme = retour => { if (!S.pop) return; const v = S.pop; S.pop = ''; rend(); if (retour) { const b = [...document.querySelectorAll(`[data-a=pop][data-v=${v}]`)].find(x => x.offsetParent); if (b) b.focus(); } };
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.pop) popFerme(true); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.pop) popFerme(true); else if (e.key === 'Escape' && VIS.n >= 0 && !fen) visFin(); });
 function avis() {
   const inst = huit() && admin() && S.dosLu && S.etat.moi === 'ok' && ['jour', 'messages'].includes(S.vue) && !CATS.every(c => (S.dossiers.moi || []).some(d => d.haut && d.court === c));
   const a = boites().filter(b => S.etat[b.id] === 'autoriser'), d = boites().filter(b => S.etat[b.id] === 'droit'), p = boites().filter(b => S.etat[b.id] === 'panne');
@@ -403,13 +403,13 @@ function rendMessages() {
   const poub = S.filtre === 'deleteditems' && !S.trouve, ch = S.multi && l.filter(m => S.multi.has(cleBox(m)));
   peins('choix', ch ? `<b>${ch.length ? pluriel(ch.length, 'choisi', 'choisis') : 'Touchez les emails'}</b><span class="wrap"><button type="button" class="b2 pt" data-a="multiTout">${ch.length && ch.length === l.length ? 'Aucun' : 'Tous'}</button>${poub ? `<button type="button" class="b1 pt" data-a="multiRemet"${ch.length ? '' : ' disabled'}>Remettre</button>` : `<button type="button" class="b1 pt" data-a="multiClasse"${ch.length && ch.every(m => m.box === 'moi' && m.dossier !== 'drafts') ? '' : ' disabled'}>Classer</button><button type="button" class="b3 pt" data-a="multiSuppr" aria-label="Supprimer" title="Supprimer"${ch.length ? '' : ' disabled'}>${ic('corbeille', 18)}</button>`}<button type="button" class="b2 pt" data-a="multi" aria-label="Terminer la sélection" title="Terminer la sélection">${ic('fermer', 18)}</button></span>` : `<span class="wrap"><button type="button" class="b2 pt" data-a="poubelle">${poub ? 'Quitter la corbeille' : ic('corbeille', 18) + 'Corbeille'}</button>${l.length ? '<button type="button" class="b2 pt" data-a="multi">Sélectionner</button>' : ''}</span>${programmes().length ? `<button type="button" class="b2 pt" data-a="progVoir" aria-label="${pluriel(programmes().length, 'envoi programmé', 'envois programmés')}" title="Envois programmés">${ic('horloge', 18)}${programmes().length}</button>` : ''}`);
   $('#choix').className = ch ? 'actif' : '';
-  peins('liste', l.map(m => { const k = cleBox(m), c = ch && S.multi.has(k); return `<div class="ln"><span class="fond" aria-hidden="true"><span class="fc">${ic('ranger', 22)}${m.box === 'moi' ? esc(propose(m) || 'Classer') : 'Archiver'}</span><span class="fs">${ic('corbeille', 22)}Supprimer</span></span><button type="button" class="mi${k === S.sel && !ch || c ? ' on' : ''}${m.lu ? '' : ' nl'}" data-a="msg" data-v="${esc(k)}"${ch ? ` aria-pressed="${!!c}"` : ''}><span class="av${c ? ' pris' : ch ? ' libre' : ''}">${ch ? (c ? ic('coche', 18) : '') : esc(initiales(m.qui.replace(/^À /, '')))}</span><span class="g"><span class="entre"><b>${esc(m.qui)}</b><span class="mut">${court(m.date)}</span></span><span class="su">${m.lu ? '' : '<span class="sr">Non lu. </span>'}${esc(m.sujet)}</span><span class="mut">${esc(m.boite)}${m.box !== 'moi' && m.dossier === 'inbox' ? ' · ' + esc(m.resp ? nomDe(m.resp) : 'Non attribué') : ''}</span><span class="wrap ta">${etiq(m)}${m.cats.filter(c => CATS.includes(c)).map(c => tag(c, 'gry')).join('')}</span></span></button></div>`; }).join('') + (l.length ? '' : `<p class="mut vide">${S.charge || S.lectP ? 'Lecture des messages…' : poub ? 'La corbeille est vide.' : 'Aucun message ici.'}</p>`) + (plus ? '<div class="vide"><button type="button" class="b2" data-a="plus">Charger des messages plus anciens</button></div>' : ''));
+  peins('liste', l.map(m => { const k = cleBox(m), c = ch && S.multi.has(k); return `<div class="ln"><span class="fond" aria-hidden="true"><span class="fc">${ic('ranger', 22)}${m.box === 'moi' ? esc(propose(m) || 'Classer') : 'Archiver'}</span><span class="fs">${ic('corbeille', 22)}Supprimer</span></span><button type="button" class="mi${k === S.sel && !ch || c ? ' on' : ''}${m.lu ? '' : ' nl'}" data-a="msg" data-v="${esc(k)}"${ch ? ` aria-pressed="${!!c}"` : ''}><span class="av${c ? ' pris' : ch ? ' libre' : ''}">${ch ? (c ? ic('coche', 18) : '') : esc(initiales(m.qui.replace(/^À /, '')))}</span><span class="g"><span class="entre"><b>${esc(m.qui)}</b><span class="mut">${m.pj || (S.corps[k] && (S.corps[k].pjs || []).length) ? `<span class="tro">${ic('pj', 15)}<span class="sr">Pièce jointe. </span></span>` : ''}${court(m.date)}</span></span><span class="su">${m.lu ? '' : '<span class="sr">Non lu. </span>'}${esc(m.sujet)}</span><span class="mut">${esc(m.boite)}${m.box !== 'moi' && m.dossier === 'inbox' ? ' · ' + esc(m.resp ? nomDe(m.resp) : 'Non attribué') : ''}</span><span class="wrap ta">${etiq(m)}${m.cats.filter(c => CATS.includes(c)).map(c => tag(c, 'gry')).join('')}</span></span></button></div>`; }).join('') + (l.length ? '' : `<p class="mut vide">${S.charge || S.lectP ? 'Lecture des messages…' : poub ? 'La corbeille est vide.' : 'Aucun message ici.'}</p>`) + (plus ? '<div class="vide"><button type="button" class="b2" data-a="plus">Charger des messages plus anciens</button></div>' : ''));
   const m = courant();
   if (!m) { peins('entete', '<p class="mut vide">Choisissez un message dans la liste.</p>'); peins('conv', ''); peins('actions', ''); peins('cote', ''); peins('corps', ''); return; }
   const c = S.corps[S.sel];
   peins('entete', `<div class="wrap retour"><button type="button" class="b2 back" data-a="retour">Retour</button><button type="button" class="b2 tolk" data-a="cote">Suivi et liens</button></div><h1>${esc(m.sujet)}</h1><div class="exp"><span class="av grand">${esc(initiales(m.qui.replace(/^À /, '')))}</span><span class="g"><b>${esc(m.dossier === 'sentitems' ? m.qui : m.de.nom || m.de.email)}</b><span class="mut">${m.dossier === 'sentitems' ? '' : esc(m.de.email) + '<br>'}${m.dossier === 'sentitems' ? 'Envoyé' : 'Reçu'} le ${court(m.date)} à ${new Date(m.date).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}, ${esc(m.boite)}${c && c.cc && c.cc.length ? '<br>Copie : ' + esc(c.cc.map(x => x.email).join(', ')) : ''}</span></span></div>${m.actif ? `<div class="avis" role="status">${esc(m.actif)} rédige déjà une réponse.</div>` : ''}`);
   const ref = S.sel + (c ? 1 : 0);
-  if (peins('corps', c ? (c.panne ? `<div class="avis">${esc(c.panne)}</div>` : `<div data-r="${esc(ref)}"><div id="alertes"></div><div class="card feuille" id="feuille"></div>${c.pjs.length ? `<div class="wrap pjs">${c.pjs.map(p => `<button type="button" class="b2" data-a="pj" data-v="${esc(p.id)}">${ic('pj', 18)}<span>${esc(p.nom)}<span class="mut"> ${taille(p.taille)}</span></span></button>${(S.proj || []).length ? `<button type="button" class="b2" data-a="pjRange" data-v="${esc(p.id)}">Ranger dans un projet</button>` : ''}`).join('')}</div>` : ''}</div>`) : '<p class="mut vide">Ouverture du message…</p>') && c && !c.panne) {
+  if (peins('corps', c ? (c.panne ? `<div class="avis">${esc(c.panne)}</div>` : `<div data-r="${esc(ref)}">${vPjs(c, m)}<div id="alertes"></div><div class="card feuille" id="feuille"></div></div>`) : '<p class="mut vide">Ouverture du message…</p>') && c && !c.panne) {
     const r = nettoie(c.html, c.images); monte($('#feuille'), r.html);
     $('#alertes').innerHTML = (r.trompeurs.length ? `<div class="avis mal"><span><b>Lien trompeur.</b> Un lien affiche « ${esc(r.trompeurs[0][0])} » mais mène à « ${esc(r.trompeurs[0][1])} ». Ne cliquez pas si vous ne connaissez pas l'expéditeur.</span></div>` : '') + (r.bloquees ? `<p class="mut">${pluriel(r.bloquees, 'image distante bloquée', 'images distantes bloquées')} pour protéger votre vie privée.${m.lien ? ` <a href="${esc(window.GUARD.safeHref(m.lien))}" target="_blank" rel="noopener noreferrer">Voir dans Outlook</a>` : ''}</p>` : '');
   }
@@ -428,6 +428,24 @@ function rendMessages() {
   ${(S.proj || []).length ? `<label for="lp" class="mut">Projet</label><select id="lp" data-c="lp"><option value="">Aucun</option>${S.proj.map(p => `<option value="${p.key}"${m.f.proj === p.key ? ' selected' : ''}>${esc(p.data.nom)}</option>`).join('')}</select>` : ''}
   ${(O => O.length ? `<label for="lc" class="mut">Catégorie, visible aussi dans Outlook</label><select id="lc" data-c="lc"><option value="">Aucune</option>${O.map(x => `<option${m.cats.find(y => O.includes(y)) === x ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>` : '')(catsDe(m.box))}</section>
   <section><h2>${m.box === 'moi' ? 'Mes notes' : 'Notes de l\'équipe'}</h2><p class="mut">${m.box === 'moi' ? 'Visibles par vous seul.' : 'Visibles par les personnes qui ont accès à cette boîte. Jamais envoyées.'}</p>${(m.f.notes || []).map(n => `<p class="note"><b>${esc(n.par)}</b>, ${court(n.le)}<br>${texteHtml(n.t)}</p>`).join('')}<form data-f="note"><label class="sr" for="note">Nouvelle note</label><textarea id="note" rows="2" maxlength="2000" placeholder="Ajouter une note"></textarea><button type="submit" class="b2">Ajouter la note</button></form></section></div>`);
+}
+
+const typePj = p => { const x = (/\.([a-z0-9]+)$/i.exec(p.nom) || ['', ''])[1].toLowerCase(), t = (p.type || '').toLowerCase(); return x === 'pdf' || t === 'application/pdf' ? 'pdf' : /^(png|jpe?g|gif|webp)$/.test(x) || /^image\/(png|jpe?g|gif|webp)$/.test(t) ? 'image' : /^(txt|csv|log)$/.test(x) || t === 'text/plain' && !x ? 'texte' : ''; };
+function vPjs(c, m) {
+  if (!c.pjs.length) return '';
+  return `<section class="card pjs" aria-label="Pièces jointes"><b class="tt">${ic('pj', 18)}${pluriel(c.pjs.length, 'pièce jointe', 'pièces jointes')}</b>${c.pjs.map(p => { const v = typePj(p), q = p.lien ? 'Fichier partagé par un lien' : [taille(p.taille), v ? '' : 's\'ouvre avec une autre application'].filter(Boolean).join(', '); return `<div class="pjl"><span class="g"><b>${esc(p.nom)}</b><span class="mut">${esc(q)}</span></span><span class="wrap">${p.lien ? (m.lien ? `<a class="b2" href="${esc(window.GUARD.safeHref(m.lien))}" target="_blank" rel="noopener noreferrer">Voir dans Outlook</a>` : '') : `${v ? `<button type="button" class="b1" data-a="pj" data-v="${esc(p.id)}">Lire</button>` : ''}<button type="button" class="${v ? 'b2' : 'b1'}" data-a="pjGarde" data-v="${esc(p.id)}">Télécharger</button>${(S.proj || []).length ? `<button type="button" class="b2" data-a="pjRange" data-v="${esc(p.id)}">Ranger dans un projet</button>` : ''}`}</span></div>`; }).join('')}</section>`;
+}
+async function lisPj(p, lit, garde) {
+  const t = typePj(p); let zoom = 1, url = '', doc = null;
+  const d = fenetre(`<div class="entre"><h2>${esc(p.nom)}</h2><button type="button" class="b1" data-x>Fermer</button></div><div class="wrap">${t === 'pdf' ? '<button type="button" class="b2" id="zm" aria-label="Réduire">−</button><button type="button" class="b2" id="zp" aria-label="Agrandir">+</button>' : ''}<button type="button" class="b2" id="pg">Télécharger</button></div><div class="lec" id="lec" tabindex="0"><p class="mut vide">Ouverture de la pièce jointe…</p></div>`);
+  d.classList.add('lecteur'); const z = d.querySelector('#lec'); d.querySelector('#pg').onclick = garde;
+  d.addEventListener('close', () => { if (url) URL.revokeObjectURL(url); if (doc) doc.ferme(); });
+  try {
+    const b = await lit(); if (!d.open) return;
+    if (t === 'image') { url = URL.createObjectURL(b); z.innerHTML = '<img alt="">'; const im = z.firstChild; im.alt = p.nom; im.onerror = () => { z.innerHTML = '<p class="avis">Cette image ne peut pas être affichée ici. Téléchargez-la.</p>'; }; im.src = url; }
+    else if (t === 'texte') { const o = new Uint8Array(await b.arrayBuffer()); let x; try { x = new TextDecoder('utf-8', { fatal: true }).decode(o); } catch (e) { x = new TextDecoder('windows-1252').decode(o); } z.innerHTML = '<pre></pre>'; z.firstChild.textContent = x.slice(0, 200000); }
+    else { doc = await window.LECTEUR.pdf(b, z); if (!d.open) return doc.ferme(); const f = k => { zoom = Math.min(4, Math.max(1, zoom * k)); doc.zoom(zoom); }; d.querySelector('#zp').onclick = () => f(1.4); d.querySelector('#zm').onclick = () => f(1 / 1.4); }
+  } catch (e) { z.innerHTML = `<p class="avis">${e && e.name === 'PasswordException' ? 'Ce PDF est protégé par un mot de passe. Téléchargez-le pour l\'ouvrir.' : 'Cette pièce jointe ne peut pas être lue ici. Téléchargez-la.'}</p>`; }
 }
 
 function vProjets() {
@@ -965,6 +983,45 @@ async function transfere(l, o) {
 }
 const corbeille = l => transfere(l, { vers: () => 'deleteditems', poub: 1, fini: 1, un: 'Email mis à la corbeille', des: 'emails mis à la corbeille' });
 
+/* ---------- Visite guidée ---------- */
+// Chaque étape ouvre la vraie page ; seules les pages ouvertes à la personne sont présentées. Rien n'est créé ni envoyé
+const VIS = { n: -1, l: [] };
+function etapesVisite() {
+  const part = boites().filter(b => b.id !== 'moi').map(b => b.nom), pren = (S.moi.nom || '').split(' ')[0];
+  return [
+    ['jour', 'jour', 'Bienvenue' + (pren ? ', ' + pren : ''), 'Cette visite prend deux minutes. L\'accueil réunit ce qui vous attend : emails à traiter, tâches, publications et rendez-vous. Touchez une ligne pour l\'ouvrir.'],
+    ['messages', 'messages', 'Vos emails', 'C\'est votre boîte Outlook : ce que vous faites ici se voit aussi dans Outlook. Ouvrez un email pour répondre, le classer, le confier ou le revoir plus tard. Sur téléphone, glissez-le vers la droite pour le classer, vers la gauche pour le supprimer.'],
+    part.length && ['messages', 'messages', part.length > 1 ? 'Les boîtes partagées' : 'La boîte partagée', 'Vous avez aussi accès à : ' + part.join(', ') + '. Toute l\'équipe y voit le même suivi : qui s\'en occupe, qui a répondu, les notes. Regardez avant de répondre.'],
+    ['dossiers', 'dossiers', 'Vos dossiers', 'Vous gardez votre propre classement. L\'Espace retient où vous rangez les emails de chaque expéditeur et vous propose le même dossier la fois suivante.'],
+    S.pers.projets && ['projets', 'projets', 'Les projets', 'Vous retrouvez ici les projets auxquels vous participez : tâches, dates et documents. Un email peut devenir une tâche en deux touches.'],
+    S.pers.com && ['com', 'com', 'La communication', 'Les publications prévues, celles à approuver et le calendrier.'],
+    ['attentes', 'attentes', 'Qui attend quoi', 'Ce que vous devez aux autres, et ce que les autres vous doivent. Notez-y une promesse faite au téléphone pour ne pas l\'oublier.'],
+    BU.peut() && ['reunions', 'reunions', 'L\'association', 'Réunions, décisions, échéances et subventions. Ces pages sont réservées aux personnes à qui un administrateur les a ouvertes.'],
+    ['alertes', 'alertes', 'Les alertes sur votre téléphone', 'Elles passent par votre agenda Outlook. Choisissez ici ce qui doit sonner et à quelle heure, et indiquez vos vacances pour ne pas être dérangé.'],
+    ['reglages', 'reglages', 'Votre signature', 'Vérifiez votre signature : elle est ajoutée à vos emails.'],
+    admin() && ['acces', 'acces', 'Les accès', 'Vous êtes administrateur : vous ouvrez ou retirez ici l\'accès de chacun. Une personne non approuvée ne voit rien.'],
+    ['jour', 'plus', 'À vous', 'Le bouton « Créer » sert à tout ajouter, la recherche en haut cherche partout. Pour revoir cette visite, touchez vos initiales en haut à droite.']
+  ].filter(Boolean);
+}
+function visite(n) {
+  if (VIS.n < 0) VIS.l = etapesVisite(); if (n >= VIS.l.length) return visFin(); if (n < 0) return;
+  VIS.n = n; const e = VIS.l[n], fin = n === VIS.l.length - 1; if (S.vue !== e[0] || S.arg) va(e[0]);
+  let c = $('#visite'); if (!c) { c = document.createElement('section'); c.id = 'visite'; c.setAttribute('role', 'region'); c.setAttribute('aria-label', 'Visite guidée'); document.body.appendChild(c); }
+  document.body.dataset.vis = fin ? 'fin' : e[0];
+  c.innerHTML = `<div class="entre"><span class="mut">Étape ${n + 1} sur ${VIS.l.length}</span><button type="button" class="b3" data-a="visFin">${fin ? 'Fermer' : 'Passer la visite'}</button></div><div class="vj"><i style="width:${Math.round((n + 1) / VIS.l.length * 100)}%"></i></div><h2 tabindex="-1">${ic(e[1], 22)}<span>${esc(e[2])}</span></h2><p>${esc(e[3])}</p><div class="wrap fin">${n ? '<button type="button" class="b2" data-a="visAvant">Précédent</button>' : ''}<button type="button" class="b1" data-a="${fin ? 'visFin' : 'visSuite'}">${fin ? 'Terminer' : n ? 'Suivant' : 'Commencer'}</button></div>`;
+  c.querySelector('h2').focus({ preventScroll: true });
+}
+function visFin() {
+  if (VIS.n < 0) return; VIS.n = -1; const c = $('#visite'); if (c) c.remove(); delete document.body.dataset.vis;
+  if (S.etat.moi !== 'ok' || (S.suivi.moi || {}).visite) return;
+  S.suivi.moi = S.suivi.moi || {}; S.suivi.moi.visite = { le: today() }; K.ecrisSuivi(MOI, 'visite', f => { f.le = today(); }).catch(() => {});
+}
+// Proposée une seule fois, à qui n'a encore rien fait dans l'Espace
+function visiteAuto() {
+  if (DEMO || CFG.visite === false || VIS.n >= 0 || VIS.vu || fen || S.vue !== 'jour' || S.etat.moi !== 'ok') return; VIS.vu = true;
+  if (Object.keys(S.suivi.moi || {}).some(k => k !== 'signature')) return; visite(0);
+}
+
 /* ---------- Dossiers ---------- */
 const enCreation = {};
 // Le dossier est créé dans Outlook la première fois qu'il sert
@@ -1236,6 +1293,7 @@ const A = {
   groupe: v => { const g = GROUPES().find(x => x[0] === v), ici = g[3].some(p => p[0] === adresse()); if (ici && !etroit()) { S.ouvert = S.ouvert === '' ? v : ''; rend(); } else { S.ouvert = null; if (ici) rend(); else va(g[3][0][0]); } },
   pop: v => { S.pop = S.pop === v ? '' : v; rend(); const n = S.pop && $('#pop .gr'); if (n) n.focus({ preventScroll: true }); },
   login: () => K.login(), recharge: () => location.reload(), autoriser: v => { if (['a', 't', 'u'].includes(v)) { try { sessionStorage.setItem('essai' + v.toUpperCase(), '1'); } catch (e) { /* sans mémoire */ } dit('Ouverture de Microsoft…'); } return K.autoriser(v); }, va: v => va(v),
+  visite: () => { S.pop = ''; rend(); visite(0); }, visSuite: () => visite(VIS.n + 1), visAvant: () => visite(VIS.n - 1), visFin: () => visFin(),
   logout: async () => { if (DEMO || await demandeOui('Se déconnecter ?', 'Vous devrez vous reconnecter avec Microsoft 365.', 'Se déconnecter')) K.logout(); },
   qui: v => { K.qui = v; window.CLASSEMENT.actif = false; BU.vide(); Object.assign(S, { sigA: null, koA: '', annu: null, etatU: '', pers: null, acces: null, sel: null, op: false, listes: {}, suivi: {}, etat: {}, suites: {}, corps: {}, conv: {}, neufs: {}, neufVu: {}, sigEnCours: false, bilan: null, bilanL: false, rdv: null, etatA: '', plan: null, tri: null, arch: null, prop: null, dosLu: false, proj: null, com: null, comMoi: null, demandes: [], box: 'toutes', filtre: 'tout', dossiers: {}, trouve: null, cherche: '', cat: '' }); peints = {}; $('#app').innerHTML = ''; history.replaceState(null, '', location.pathname); demarre(); },
   actualise: async () => { if (S.charge) return; S.charge = true; Object.values(K.fiches || {}).forEach(c => { c.vu = ''; }); if (!S.bilanL) S.bilan = null; rend(); await litTout(); BU.controleRel(); verifieNeufs(); boites().filter(b => S.etat[b.id] === 'ok').forEach(litDossiers); S.fil = {}; if (S.vue === 'gens') { S.etatT = ''; rend(); } if (admin()) await litDemandes(); if (S.vue === 'annuaire') await litAnnuaire(); const [bf, dd] = cible(); if (dd !== 'inbox') await litDossier(dd, bf); dit('À jour.'); },
@@ -1266,7 +1324,8 @@ const A = {
   archiver: () => { const m = courant(); return deplace('archive', 'Message archivé.', m.dossier === 'autre' && m.parent ? m.parent : 'inbox'); }, desarchiver: () => deplace('inbox', 'Message remis en réception.', 'archive').then(() => fais(() => litTout())),
   supprimer: async () => { const m = courant(); if (await demandeOui('Mettre à la corbeille ?', `« ${m.sujet} » ira dans les éléments supprimés d'Outlook.${m.box === 'moi' ? '' : ' Toute l\'équipe de la boîte est concernée.'}`, 'Mettre à la corbeille')) return corbeille([m]); },
   nonlu: () => { const m = courant(); fais(async () => { await K.lu(boite(m.box), m.id, false); patchLocal(m, { lu: false }); S.sel = null; S.op = false; }, 'Marqué non lu.'); },
-  pj: async v => { const m = courant(), a = S.corps[S.sel].pjs.find(x => x.id === v); await fais(async () => { const b = await K.pieceJointe(boite(m.box), m.id, v); const u = URL.createObjectURL(new Blob([b], { type: 'application/octet-stream' })), l = document.createElement('a'); l.href = u; l.download = a.nom; l.click(); setTimeout(() => URL.revokeObjectURL(u), 60000); }, 'Pièce jointe téléchargée.'); },
+  pj: v => { const m = courant(), a = S.corps[S.sel].pjs.find(x => x.id === v); lisPj(a, () => K.pieceJointe(boite(m.box), m.id, v), () => A.pjGarde(v)); },
+  pjGarde: async v => { const m = courant(), a = S.corps[S.sel].pjs.find(x => x.id === v), sur = /^(application\/(pdf|msword|vnd\.)|image\/(png|jpe?g|gif|webp)$|text\/(plain|csv)$)/i.test(a.type); await fais(async () => { const b = await K.pieceJointe(boite(m.box), m.id, v); const u = URL.createObjectURL(new Blob([b], { type: sur ? a.type : 'application/octet-stream' })), l = document.createElement('a'); l.href = u; l.download = a.nom; l.click(); setTimeout(() => URL.revokeObjectURL(u), 60000); }, 'Pièce jointe téléchargée.'); },
   pjRange: v => {
     const m = courant(), a = S.corps[S.sel].pjs.find(x => x.id === v), nom0 = a.nom.replace(/["*:<>?/\\|#%]/g, ' ').trim();
     if (/\.(exe|msi|bat|cmd|com|scr|js|vbs|ps1|jar|lnk|hta|html?|svg|iso|img|reg)$/i.test(nom0)) return dit('Ce type de fichier peut être dangereux : il ne peut pas être rangé dans un projet.', { mal: 1 });

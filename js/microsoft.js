@@ -17,7 +17,8 @@ const CHAMPS = 'id,subject,from,toRecipients,receivedDateTime,sentDateTime,lastM
 const J = { 'Content-Type': 'application/json' };
 const REPERE = '<div id="espace-cite"><br></div>';
 const FICH = ['acces.json', 'modeles.json', 'reunions.json'];
-const PERSO = ['signature', 'notes', 'engagements', 'habitudes', 'ecartes', 'programmes', 'facture', 'nouveaux', 'alertes', 'classement'];
+const decode0 = t => { let c = t.replace(/&amp;/gi, '&'); try { c += decodeURIComponent(c.replace(/%(?![0-9a-f]{2})/gi, '%25')); } catch (e) { /* texte gardé tel quel */ } return c.toLowerCase(); };
+const PERSO = ['signature', 'notes', 'engagements', 'habitudes', 'ecartes', 'programmes', 'facture', 'nouveaux', 'alertes', 'classement', 'visite'];
 // Marque posée sur les rappels de l'Espace, pour ne jamais toucher aux autres rendez-vous
 const MARQ = 'String {5d1a7c52-3b0e-4c7f-9a55-6e2f41c0a913} Name EspaceAlerte', CLEA = 'String {5d1a7c52-3b0e-4c7f-9a55-6e2f41c0a913} Name EspaceCle';
 const LIMITE_PJ = 20e6, PETITE_PJ = 3e6;
@@ -302,12 +303,14 @@ const M = {
   async ouvre(b, id) {
     const x = await this.m(b, `/messages/${encodeURIComponent(id)}?$select=body,toRecipients,ccRecipients,replyTo,subject,from,internetMessageId,webLink,isDraft`);
     const as = await this.m(b, `/messages/${encodeURIComponent(id)}/attachments?$select=id,name,size,contentType,isInline`);
-    const pjs = [], images = {};
+    const pjs = [], images = {}, corps = decode0(x.body.content || '');
     for (const a of as.value) {
+      const genre = a['@odata.type'] || '', item = genre.endsWith('itemAttachment'), pj = { id: a.id, nom: (a.name || 'fichier') + (item && !/\.eml$/i.test(a.name || '') ? '.eml' : ''), taille: a.size, type: item ? 'message/rfc822' : a.contentType || '', lien: genre.endsWith('referenceAttachment') };
+      // Une image placée dans le texte s'affiche dans le texte. Tout le reste est montré, même si l'expéditeur l'a déclaré « incorporé »
       if (a.isInline && /^image\/(png|jpe?g|gif|webp)$/i.test(a.contentType || '') && a.size < 3e6) {
-        try { const c = await this.m(b, `/messages/${encodeURIComponent(id)}/attachments/${encodeURIComponent(a.id)}`); if (c.contentId && c.contentBytes) { images[c.contentId] = `data:${a.contentType};base64,${c.contentBytes}`; continue; } } catch (e) { /* image ignorée */ }
+        try { const c = await this.m(b, `/messages/${encodeURIComponent(id)}/attachments/${encodeURIComponent(a.id)}`); if (c.contentId && c.contentBytes) { images[c.contentId] = `data:${a.contentType};base64,${c.contentBytes}`; if (corps.includes('cid:' + c.contentId.toLowerCase())) continue; } } catch (e) { /* image proposée en pièce jointe */ }
       }
-      if (!a.isInline) pjs.push({ id: a.id, nom: a.name || 'fichier', taille: a.size, type: a.contentType || '' });
+      pjs.push(pj);
     }
     return { html: x.body.contentType === 'html' ? x.body.content : window.O.texteHtml(x.body.content), a: gens(x.toRecipients), cc: gens(x.ccRecipients), pjs, images, lien: x.webLink || '' };
   },

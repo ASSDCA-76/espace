@@ -3,7 +3,7 @@ import json,re,base64,urllib.parse as up
 from playwright.sync_api import sync_playwright
 U='http://127.0.0.1:8790/'
 MSAL='''window.msal={PublicClientApplication:class{constructor(c){this.c=c}async initialize(){}async handleRedirectPromise(){return null}getAllAccounts(){return [{username:"x"}]}setActiveAccount(){}async acquireTokenSilent(r){return{accessToken:"T:"+r.scopes.join(",")}}async acquireTokenRedirect(){}loginRedirect(){}logoutRedirect(){window.PARTI=1}}}'''
-cfg=open('../config.js').read().replace(__import__('re').search(r'admins: \["([^"]+)"',open('../config.js').read())[1],'admin.test@assdca.fr').replace('window.APP_CONFIG = {','window.APP_CONFIG = { delaiEnvoi: 0,')
+cfg=open('../config.js').read().replace(__import__('re').search(r'admins: \["([^"]+)"',open('../config.js').read())[1],'admin.test@assdca.fr').replace('window.APP_CONFIG = {','window.APP_CONFIG = { visite: false, delaiEnvoi: 0,')
 class Srv:
     def __init__(s):
         s.files={}; s.v={}; s.n=0; s.msgs={'me':[], 'com@assdca.fr':[]}; s.fold={'me':{},'com@assdca.fr':{}}; s.interdit={'sol@assdca.fr'}; s.sent=[]; s.log=[]; s.dehors=[]; s.moi=('Morgan Test','admin.test@assdca.fr'); s.refus=False; s.conflit=0

@@ -44,6 +44,12 @@ Huit dossiers Outlook servent aussi de catégories (`CLASSEMENT` dans `js/outils
 
 Envoi programmé (l'heure de départ est confiée à Exchange), transmission d'une facture en un geste, raccourcis sur l'icône (`shortcuts` du manifeste).
 
+## Version 23.2
+
+Visite guidée : proposée une seule fois à une personne qui n'a encore rien fait dans l'Espace, page par page, selon ses accès. Elle se relance depuis les initiales, en haut à droite.
+
+Pièces jointes : trombone dans la liste, bloc en haut de l'email, lecture dans l'Espace des PDF, images et textes. Une pièce déclarée « incorporée » par l'expéditeur, mais absente du texte, est maintenant montrée. PDF.js 6.5.438 (Mozilla, licence Apache 2.0) est dans `vendor/pdfjs/`, chargé seulement à l'ouverture d'un PDF ; les scripts contenus dans un PDF ne sont jamais exécutés.
+
 ## Version 23.1
 
 - Classement : chacun garde ses dossiers Outlook. Les huit dossiers (`CLASSEMENT` dans `js/outils.js`) ne servent que dans la boîte qui les a déjà ; ailleurs, « Mes dossiers » montre ceux de la personne, « Classer » les propose et peut en créer un.
