@@ -44,6 +44,11 @@ Huit dossiers Outlook servent aussi de catégories (`CLASSEMENT` dans `js/outils
 
 Envoi programmé (l'heure de départ est confiée à Exchange), transmission d'une facture en un geste, raccourcis sur l'icône (`shortcuts` du manifeste).
 
+## Version 23.3
+
+- Liste : les emails d'un même échange tiennent sur une ligne, avec leur nombre. Replié, un geste ou une sélection vise tout l'échange, sauf les emails envoyés ; déplié, chaque email se traite seul.
+- Email ouvert : barre d'actions toujours visible en bas (répondre, classer, non lu, supprimer, plus).
+
 ## Version 23.2
 
 Visite guidée : proposée une seule fois à une personne qui n'a encore rien fait dans l'Espace, page par page, selon ses accès. Elle se relance depuis les initiales, en haut à droite.
