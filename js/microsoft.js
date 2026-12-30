@@ -17,7 +17,7 @@ const CHAMPS = 'id,subject,from,toRecipients,receivedDateTime,sentDateTime,lastM
 const J = { 'Content-Type': 'application/json' };
 const REPERE = '<div id="espace-cite"><br></div>';
 const FICH = ['acces.json', 'modeles.json', 'reunions.json'];
-const PERSO = ['signature', 'notes', 'engagements', 'habitudes', 'ecartes', 'programmes', 'facture', 'nouveaux', 'alertes'];
+const PERSO = ['signature', 'notes', 'engagements', 'habitudes', 'ecartes', 'programmes', 'facture', 'nouveaux', 'alertes', 'classement'];
 // Marque posée sur les rappels de l'Espace, pour ne jamais toucher aux autres rendez-vous
 const MARQ = 'String {5d1a7c52-3b0e-4c7f-9a55-6e2f41c0a913} Name EspaceAlerte', CLEA = 'String {5d1a7c52-3b0e-4c7f-9a55-6e2f41c0a913} Name EspaceCle';
 const LIMITE_PJ = 20e6, PETITE_PJ = 3e6;

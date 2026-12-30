@@ -67,7 +67,7 @@ class Srv:
         if b in s.interdit: return E(403,'ErrorAccessDenied')
         M=s.msgs[b]; F=s.fold[b]
         vue=lambda x:{**{k:v for k,v in x.items() if k[0]!='_'},'parentFolderId':x['_f']}
-        if not hasattr(s,'dirs'): s.dirs={k:{'DOS1':('Partenaires','inbox')} for k in s.fold}; s.otes=[]
+        if not hasattr(s,'dirs'): s.dirs={k:{'DOS1':('Partenaires','inbox')} for k in s.fold}; s.otes=[]; s.dirs['me'].update({f'H{i}':(n,'') for i,n in enumerate(('Gouvernance','Sécurité civile','Solidarité - ESS','École et formation','Administration - RH','Partenaires et communication'))})
         D=s.dirs[b]; SY={'inbox':'Boîte de réception','deleteditems':'Éléments supprimés','sentitems':'Éléments envoyés','drafts':'Brouillons','archive':'Archive'}
         nb=lambda i:sum(y['_f']==i for y in M); en=lambda i:sum(v[1]==i for v in D.values())
         fo=lambda i,nom:{'id':i,'displayName':nom,'childFolderCount':en(i),'totalItemCount':nb(i)}

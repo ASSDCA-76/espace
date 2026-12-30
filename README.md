@@ -44,6 +44,12 @@ Huit dossiers Outlook servent aussi de catégories (`CLASSEMENT` dans `js/outils
 
 Envoi programmé (l'heure de départ est confiée à Exchange), transmission d'une facture en un geste, raccourcis sur l'icône (`shortcuts` du manifeste).
 
+## Version 23.1
+
+- Classement : chacun garde ses dossiers Outlook. Les huit dossiers (`CLASSEMENT` dans `js/outils.js`) ne servent que dans la boîte qui les a déjà ; ailleurs, « Mes dossiers » montre ceux de la personne, « Classer » les propose et peut en créer un.
+- Les catégories automatiques ne sont plus écrites que dans la boîte personnelle de la personne qui utilise les huit dossiers, jamais dans une boîte partagée.
+- Essai d'alerte à 10 minutes. Numéros de version comparés partie par partie (23.10 suit 23.9).
+
 ## Version 23
 
 Alertes : heure au choix (10 h par défaut), période de vacances et week-ends sans alerte. Une alerte tombant un jour de repos attend le premier jour travaillé, ou passe au dernier jour avant l'absence si l'échéance tombe pendant celle-ci.

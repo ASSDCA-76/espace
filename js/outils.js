@@ -120,7 +120,9 @@ window.CONTROLE = (() => {
 window.CLASSEMENT = {
   noms: ['Gouvernance', 'Sécurité civile', 'Solidarité - ESS', 'École et formation', 'Administration - RH', 'Finances et contrats', 'Partenaires et communication', 'Numérique'],
   avant: { 'Bénévoles': 'Administration - RH', 'DPS': 'Sécurité civile', 'Les Solidaires': 'Solidarité - ESS', 'Cadets': 'École et formation', 'Partenaires et mairies': 'Partenaires et communication', 'Presse': 'Partenaires et communication', 'Administratif': 'Finances et contrats' },
-  neuf: l => [...new Set((l || []).map(c => window.CLASSEMENT.avant[c] || c))]
+  // Les catégories d'une personne qui a son propre classement ne sont jamais renommées
+  actif: false,
+  neuf: l => window.CLASSEMENT.actif ? [...new Set((l || []).map(c => window.CLASSEMENT.avant[c] || c))] : [...(l || [])]
 };
 
 /* Hauteur réellement visible. Sur certains Android, l'application installée reçoit une hauteur qui oublie
