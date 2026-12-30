@@ -48,6 +48,7 @@ Envoi programmé (l'heure de départ est confiée à Exchange), transmission d'u
 
 - Liste : les emails d'un même échange tiennent sur une ligne, avec leur nombre. Replié, un geste ou une sélection vise tout l'échange, sauf les emails envoyés ; déplié, chaque email se traite seul.
 - Email ouvert : barre d'actions toujours visible en bas (répondre, classer, non lu, supprimer, plus).
+- Recherche : un mot en cours de frappe n'est plus effacé quand la liste se met à jour.
 
 ## Version 23.2
 

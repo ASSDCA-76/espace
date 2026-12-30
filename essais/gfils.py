@@ -1,4 +1,5 @@
 # Échanges regroupés dans la liste, et boutons toujours visibles même sur un email très long
+import time
 s=open('gvingt.py').read(); i=s.index("    S.perms={}; E='Direction"); s=s[:i]+r'''
     hid=lambda g: g.evaluate("document.querySelector('#toast').className=''")
     def fil():
@@ -22,7 +23,8 @@ s=open('gvingt.py').read(); i=s.index("    S.perms={}; E='Direction"); s=s[:i]+r
         if w==390:
             swipe(g,lig.locator('.mi'),-250); g.wait_for_selector('#toast >> text=3 emails mis à la corbeille'); ok('glissé : tout l échange', all(x['_f']=='deleteditems' for x in L)); g.click('#toast >> text=Annuler'); g.wait_for_selector('#toast >> text=remis en place'); lig.first.wait_for(); hid(g); g.wait_for_timeout(900); g.click('.nbf'); g.wait_for_timeout(300); g.locator('.ln.sl .mi').first.evaluate("e=>e.scrollIntoView({block:'center'})"); swipe(g,g.locator('.ln.sl .mi').first,-250); g.wait_for_selector('#toast >> text=Email mis à la corbeille'); ok('déplié : un seul email', sum(x['_f']=='deleteditems' for x in L)==2)
         ok('sans débordement', g.evaluate('document.documentElement.scrollWidth<=innerWidth'))
-    S.tard=1; br.close()
+    S.dirs['me']['ZZ']=('Dossier lent',''); S.add('me','ZZ','Autre','a@b.fr'); g=page(); g.route('**/mailFolders?*',lambda r:(time.sleep(1.2),r.fallback())); g.goto(U+'#messages'); g.click('#q'); g.keyboard.type('mot tapé'); avant=g.locator('#filtre option').count(); g.locator('#filtre option',has_text='Dossier lent').wait_for(state='attached'); ok('mot tapé gardé pendant la mise à jour', avant<g.locator('#filtre option').count() and g.input_value('#q')=='mot tapé'); g.keyboard.type(' ici'); ok('la frappe continue', g.input_value('#q')=='mot tapé ici')
+    br.close()
 print('erreurs:',[e for e in errs if '404' not in e])
 '''
 exec(s)
