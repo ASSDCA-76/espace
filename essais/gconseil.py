@@ -1,7 +1,7 @@
 # Fichier du conseil : créé une seule fois, partagé seulement avec les personnes autorisées, jamais lu par les autres
 s=open('gvingt.py').read(); i=s.index("    S.perms={}; E='Direction"); s=s[:i]+r'''
     S.perms={}; S.annuOk=1; F='Direction Générale ASSDCA/Application Espace/conseil.json'; env=lambda g: g.locator('dialog').last.locator('button[type=submit]').click(); co=lambda: json.loads(S.files[F])
-    def ajoute(g,nom,mail,fonc=''): g.click('[data-a=coNeuf]'); g.click('#n2'); g.fill('#m1',nom); g.fill('#m2',mail); g.fill('#m3','2026-02-14'); g.locator('#m3').dispatch_event('change'); g.select_option('#m5',fonc); env(g); g.wait_for_url('**#conseil-m-*'); g.goto(U+'#conseil')
+    def ajoute(g,nom,mail,fonc=''): g.click('[data-a=coNeuf]'); g.click('#n2'); g.locator('#m1').press_sequentially(nom.lower()); (g.click('.prop >> text='+nom) if 'Compte' in nom else g.fill('#m1',nom)); ok('adresse reprise de l annuaire', g.input_value('#m2')==mail) if 'Compte' in nom else g.fill('#m2',mail); g.fill('#m3','2026-02-14'); g.locator('#m3').dispatch_event('change'); g.select_option('#m5',fonc); env(g); g.wait_for_url('**#conseil-m-*'); g.goto(U+'#conseil')
     g=page(); g.goto(U+'#conseil'); g.wait_for_selector('text=Aucun membre enregistré'); ok('rien n est créé à la lecture', F not in S.files)
     ajoute(g,'Morgan Test','admin.test@assdca.fr','president'); ajoute(g,'Compte 007','c007@assdca.fr'); ok('fichier créé, deux membres', len(co()['membres'])==2 and co()['membres'][0]['fin']=='2030-02-14' and co()['interets'] is False)
     S.files[F]=json.dumps(dict(co(),interets=True)); S.v[F]+=1; ajoute(g,'Compte 008','c008@assdca.fr','secretaire'); ok('modification d un collègue gardée', co()['interets'] is True and len(co()['membres'])==3)

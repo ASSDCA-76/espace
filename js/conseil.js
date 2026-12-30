@@ -2,7 +2,7 @@
    Les convocations restent dans Zeus. Aucun nom n'est écrit ici : les données sont dans « conseil.json », partagé seulement avec les personnes autorisées. */
 (function () {
 'use strict';
-const { esc, today, addDays, court, uid, initiales, clone, adresseOk, pluriel } = window.O;
+const { esc, today, addDays, court, uid, initiales, clone, adresseOk, pluriel, plat } = window.O;
 /* Règles et numéros d'articles, pour chaque version des statuts. La seconde ne s'applique qu'après le vote de l'assemblée générale extraordinaire */
 const STATUTS = {
   2024: { nom: 'Statuts du 27 janvier 2024', court: 'statuts de 2024', art: { candidat: '13', salarie: '14', mandat: '13', fonctions: '13', conseil: '13', convention: '13', registre: '13', ri: '16', budget: '11', formalites: '22' }, tresorier: false,
@@ -129,29 +129,52 @@ function formInterets() {
     await sur(m.id, x => { x.interets = { le: today(), rien, texte: t }; }, 'a mis à jour sa déclaration de liens d\'intérêts'); dit('Déclaration enregistrée.');
   } });
 }
-const choixP = () => `<datalist id="cop">${S.acces.personnes.map(p => `<option value="${esc(p.email)}">${esc(p.nom)}</option>`).join('')}</datalist>`;
+/* Choix dans l'annuaire : les premières lettres du prénom, du nom ou de l'adresse suffisent, sans accent. Le nom et l'adresse sont remplis ensemble */
+const LISTE = '<div class="prop" id="cop" role="listbox" aria-label="Personnes de l\'annuaire" hidden></div>';
+function proposeP(d, idN, idE, id) {
+  const n = d.querySelector('#' + idN), e = d.querySelector('#' + idE), z = d.querySelector('#cop'); let l = [], k = -1;
+  n.setAttribute('role', 'combobox'); n.setAttribute('aria-controls', 'cop'); n.setAttribute('aria-expanded', 'false'); n.setAttribute('autocomplete', 'off'); n.placeholder = 'Premières lettres du nom';
+  const ferme = () => { z.hidden = true; k = -1; n.setAttribute('aria-expanded', 'false'); n.removeAttribute('aria-activedescendant'); };
+  const prend = x => { if (emailPris(x.email, id)) return; n.value = x.nom; e.value = x.email; ferme(); n.dispatchEvent(new Event('change', { bubbles: true })); };
+  const montre = () => {
+    const m = plat(n.value).split(/\s+/).filter(Boolean); if (!m.length) return ferme();
+    l = c.gens().filter(x => { const t = plat(x.nom).split(/[\s'-]+/).concat(plat(x.email)); return m.every(y => t.some(w => w.startsWith(y))); }).slice(0, 8); k = -1;
+    const etat = S.etatU === 'lit' ? 'Lecture de l\'annuaire…' : S.etatU === 'ok' ? (l.length ? '' : 'Personne à ce nom dans l\'annuaire. Vous pouvez continuer à écrire le nom.') : 'Annuaire non lu : seules les personnes qui ont déjà accès à l\'Espace sont proposées. Ouvrez Réglages > Annuaire pour l\'autoriser.';
+    z.innerHTML = l.map((x, i) => { const pris = emailPris(x.email, id); return `<button type="button" role="option" id="co-${i}" data-i="${i}" tabindex="-1" aria-selected="false"${pris ? ' disabled' : ''}><b>${esc(x.nom)}</b><span class="mut">${esc(x.email)}${pris ? ', déjà enregistré' : ''}</span></button>`; }).join('') + (etat ? `<p class="mut">${etat}</p>` : ''); z.hidden = false; n.setAttribute('aria-expanded', 'true');
+  };
+  n.addEventListener('input', montre); n.addEventListener('blur', () => setTimeout(() => { if (!z.contains(document.activeElement)) ferme(); }, 150));
+  z.addEventListener('pointerdown', ev => ev.preventDefault()); z.addEventListener('click', ev => { const b = ev.target.closest('[data-i]'); if (b) prend(l[+b.dataset.i]); });
+  n.addEventListener('keydown', ev => {
+    if (z.hidden) return; const b = [...z.querySelectorAll('[data-i]:not(:disabled)')];
+    if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); return ferme(); }
+    if (ev.key === 'Enter' && k >= 0) { ev.preventDefault(); return prend(l[+b[k].dataset.i]); }
+    if (!['ArrowDown', 'ArrowUp'].includes(ev.key) || !b.length) return; ev.preventDefault(); k = (k + (ev.key === 'ArrowDown' ? 1 : -1) + b.length + (k < 0 && ev.key === 'ArrowUp' ? 1 : 0)) % b.length; b.forEach((x, i) => x.setAttribute('aria-selected', String(i === k))); n.setAttribute('aria-activedescendant', b[k].id); b[k].scrollIntoView({ block: 'nearest' });
+  });
+  if (S.etatU !== 'ok') c.litGens().then(() => { if (d.open && !z.hidden) montre(); });
+}
 const emailPris = (e, id) => e && S.co.membres.some(m => m.email === e && m.id !== id);
 function formCand(id) {
   const m = membre(id) || { nom: '', email: '', cand: {} }, x = m.cand || {};
-  const d = fenetre(`<h2>${id ? 'Candidature' : 'Nouvelle candidature'}</h2>${choixP()}${champ('k1', 'Nom et prénom', m.nom, { max: 120 })}${champ('k2', 'Adresse de l\'association (facultatif)', m.email, { t: 'email', liste: 'cop' })}${champ('k3', 'Lettre reçue le', x.recue || '', { t: 'date' })}<div class="pile1">${COND.map(([k, t, a]) => `<label class="case"><input type="checkbox" id="k-${k}"${x[k] ? ' checked' : ''}><span>${t}<br><span class="mut">${art(a)}</span></span></label>`).join('')}</div>${fin2('Enregistrer', id ? '<button type="button" class="b1" id="kq">Élu</button><button type="button" class="b3" id="kx">Retirer</button>' : '')}`, { ok: async () => { if (await garder() === false) return false; dit('Candidature enregistrée.'); } });
+  const d = fenetre(`<h2>${id ? 'Candidature' : 'Nouvelle candidature'}</h2>${champ('k1', 'Nom et prénom', m.nom, { max: 120 })}${LISTE}${champ('k2', 'Adresse de l\'association (facultatif)', m.email, { t: 'email' })}${champ('k3', 'Lettre reçue le', x.recue || '', { t: 'date' })}<div class="pile1">${COND.map(([k, t, a]) => `<label class="case"><input type="checkbox" id="k-${k}"${x[k] ? ' checked' : ''}><span>${t}<br><span class="mut">${art(a)}</span></span></label>`).join('')}</div>${fin2('Enregistrer', id ? '<button type="button" class="b1" id="kq">Élu</button><button type="button" class="b3" id="kx">Retirer</button>' : '')}`, { ok: async () => { if (await garder() === false) return false; dit('Candidature enregistrée.'); } });
   const garder = async () => {
     const nom = val(d, 'k1'), email = val(d, 'k2').toLowerCase(), cand = { recue: val(d, 'k3') }; COND.forEach(([k]) => { cand[k] = d.querySelector('#k-' + k).checked; });
     if (!nom) return err(d, 'Indiquez un nom.'); if (email && !adresseOk(email)) return err(d, 'Cette adresse n\'est pas valide.'); if (emailPris(email, id)) return err(d, 'Une autre fiche utilise déjà cette adresse.');
     await change(y => { const z = y.membres.find(w => w.id === id); if (z) Object.assign(z, { nom, email, cand }); else y.membres.push({ id: uid(), etat: 'candidat', nom, email, cand }); }, (id ? 'a modifié la candidature de ' : 'a enregistré la candidature de ') + nom);
   };
-  if (!id) return;
+  proposeP(d, 'k1', 'k2', id); if (!id) return;
   d.querySelector('#kx').onclick = async () => { if (await demandeOui('Retirer cette candidature ?', 'La fiche de ' + m.nom + ' sera effacée.', 'Retirer')) fais(async () => { await change(y => { y.membres = y.membres.filter(w => w.id !== id); }, 'a retiré une candidature'); d.close(); }, 'Candidature retirée.'); };
   d.querySelector('#kq').onclick = () => fais(async () => { if (await garder() === false) return; const r = recevable(membre(id)); if ((r.retard || r.manque.length) && !await demandeOui('Candidature non recevable', (r.retard ? 'La lettre est arrivée après la date limite. ' : '') + (r.manque.length ? 'Il manque : ' + r.manque.join(', ') + '. ' : '') + art('candidat') + '. Voulez-vous continuer ?', 'Continuer')) return; d.close(); setTimeout(() => formMembre(id), 80); });
 }
 function formMembre(id) {
   const m = membre(id) || { nom: '', email: '' }, neuf = m.etat !== 'elu', def = S.co.assemblee && S.co.assemblee <= addDays(today(), 60) ? S.co.assemblee : today(), F = Object.entries(FONC).filter(([k]) => k !== 'tresorier' || ST().tresorier || m.fonction === 'tresorier');
-  const d = fenetre(`<h2>${neuf ? 'Ouvrir un mandat' : 'Modifier le mandat'}</h2>${choixP()}${champ('m1', 'Nom et prénom', m.nom, { max: 120 })}${champ('m2', 'Adresse de l\'association', m.email || '', { t: 'email', liste: 'cop' })}${champ('m6', 'Origine du mandat', m.remplace ? (m.provisoire ? 'prov' : 'rempl') : 'elu', { o: [['elu', 'Élu par l\'assemblée générale'], ['prov', 'Remplacement provisoire, décidé par le conseil'], ['rempl', 'Remplacement confirmé par l\'assemblée générale']] })}${champ('m3', 'Date', m.elu || def, { t: 'date' })}${champ('m4', 'Fin du mandat', m.fin || plus4(m.elu || def), { t: 'date' })}<p class="mut" id="m7"></p>${champ('m5', 'Fonction, désignée par le conseil', m.fonction || '', { o: F })}${fin2('Enregistrer')}`, { ok: async () => {
+  const d = fenetre(`<h2>${neuf ? 'Ouvrir un mandat' : 'Modifier le mandat'}</h2>${champ('m1', 'Nom et prénom', m.nom, { max: 120 })}${LISTE}${champ('m2', 'Adresse de l\'association', m.email || '', { t: 'email' })}${champ('m6', 'Origine du mandat', m.remplace ? (m.provisoire ? 'prov' : 'rempl') : 'elu', { o: [['elu', 'Élu par l\'assemblée générale'], ['prov', 'Remplacement provisoire, décidé par le conseil'], ['rempl', 'Remplacement confirmé par l\'assemblée générale']] })}${champ('m3', 'Date', m.elu || def, { t: 'date' })}${champ('m4', 'Fin du mandat', m.fin || plus4(m.elu || def), { t: 'date' })}<p class="mut" id="m7"></p>${champ('m5', 'Fonction, désignée par le conseil', m.fonction || '', { o: F })}${fin2('Enregistrer')}`, { ok: async () => {
     const o = val(d, 'm6'), x = { nom: val(d, 'm1'), email: val(d, 'm2').toLowerCase(), elu: val(d, 'm3'), fin: val(d, 'm4'), fonction: val(d, 'm5'), remplace: o !== 'elu', provisoire: o === 'prov' };
     if (!x.nom || !x.elu || !x.fin) return err(d, 'Indiquez le nom et les deux dates.'); if (x.email && !adresseOk(x.email)) return err(d, 'Cette adresse n\'est pas valide.'); if (x.fin <= x.elu) return err(d, 'La fin du mandat doit être après son début.'); if (o === 'elu' && x.fin > addDays(plus4(x.elu), 62)) return err(d, 'Un mandat dure quatre ans. ' + art('mandat') + '.'); if (emailPris(x.email, id)) return err(d, 'Une autre fiche utilise déjà cette adresse.');
     if (['president', 'secretaire'].includes(x.fonction)) { const a = elus().find(y => y.id !== id && y.fonction === x.fonction); if (a) return err(d, FONC[x.fonction] + ' : cette fonction est déjà tenue par ' + a.nom + '.'); }
     if (neuf && elus().length >= 10) return err(d, 'Le conseil compte déjà 10 membres, le maximum. ' + art('mandat') + '.');
     let k = id; await change(y => { const z = y.membres.find(w => w.id === id); if (z) { Object.assign(z, x, { etat: 'elu' }); delete z.cand; } else { k = uid(); y.membres.push(Object.assign({ id: k, etat: 'elu', lus: {} }, x)); } }, (neuf ? 'a ouvert le mandat de ' : 'a modifié le mandat de ') + x.nom); dit(neuf ? 'Mandat ouvert.' : 'Mandat enregistré.'); if (neuf) va('conseil', 'm-' + k);
   } });
+  proposeP(d, 'm1', 'm2', id);
   let main = !!m.fin; d.querySelector('#m4').addEventListener('input', () => { main = true; }); const maj = () => { const o = val(d, 'm6'); if (o === 'elu' && !main) d.querySelector('#m4').value = plus4(val(d, 'm3')); d.querySelector('#m7').textContent = o === 'elu' ? 'Quatre ans. Ajustez à la date de l\'assemblée générale quand elle est connue. ' + art('mandat') + '.' : 'Reprenez la date de fin du mandat de la personne remplacée. ' + art('mandat') + '.'; }; d.querySelector('#m3').addEventListener('change', maj); d.querySelector('#m6').addEventListener('change', maj); maj();
 }
 function formSeance(id) {

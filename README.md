@@ -44,6 +44,10 @@ Huit dossiers Outlook servent aussi de catégories (`CLASSEMENT` dans `js/outils
 
 Envoi programmé (l'heure de départ est confiée à Exchange), transmission d'une facture en un geste, raccourcis sur l'icône (`shortcuts` du manifeste).
 
+## Version 24.1
+
+Conseil : le nom se choisit dans l'annuaire dès les premières lettres (prénom, nom ou adresse, sans accent). L'adresse est remplie avec le nom. Comptes masqués et boîtes partagées ne sont pas proposés. Un nom hors annuaire reste possible.
+
 ## Version 24
 
 Page « Conseil » (menu Association) : candidatures et conditions, mandats, fonctions, parcours d'accueil d'un administrateur, présences et règle des trois absences. Les articles viennent de `STATUTS` dans `js/conseil.js` : statuts de 2024, et statuts révisés à activer seulement après leur vote. Données dans `conseil.json`, partagé avec les seules personnes à qui l'écran « Conseil d'administration » est ouvert. Les convocations restent dans Zeus. La déclaration de liens d'intérêts, absente des statuts, est arrêtée par défaut.
