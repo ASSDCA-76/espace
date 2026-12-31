@@ -44,6 +44,10 @@ Huit dossiers Outlook servent aussi de catégories (`CLASSEMENT` dans `js/outils
 
 Envoi programmé (l'heure de départ est confiée à Exchange), transmission d'une facture en un geste, raccourcis sur l'icône (`shortcuts` du manifeste).
 
+## Version 25.2
+
+Une rubrique de plus de quatre pages (`charge0` dans `js/app.js`) s'ouvre, sur téléphone et tablette, sur un sommaire rangé par groupes (`#menu-asso`, `#menu-reglages`) au lieu d'une rangée de bulles. Chaque page garde un retour vers son sommaire. Dans `GROUPES`, le quatrième élément d'une page est son groupe et le cinquième sa description. Seules les pages ouvertes à la personne y figurent. Sur ordinateur, le menu de gauche affiche les mêmes groupes.
+
 ## Version 25.1
 
 - « Assemblée » reprend la date, l'heure, le lieu, l'ordre du jour, la date limite des candidatures et celle du dîner réglés dans l'application de vote (`voteUrl`, `voteBase`, `voteCle` dans `config.js`). Seule sa fonction publique `config_publique` est appelée, en lecture, par les personnes à qui l'écran est ouvert. Ni adhérent, ni émargement, ni vote n'est lu. L'Espace signale les écarts entre les deux applications, les points obligatoires absents de l'ordre du jour et une date de candidature trop tardive, et propose les étapes propres au vote.

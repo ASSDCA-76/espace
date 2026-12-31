@@ -26,8 +26,8 @@ s=h+r'''
     g=nouvelle(1440,900); g.goto(U+'#messages'); g.wait_for_selector('.mi'); g.click('text=Sélectionner'); g.click('#choix >> text=Tous'); g.screenshot(path='53.png'); g.click('#choix >> text=Aucun'); g.wait_for_selector('text=Touchez les emails'); g.click('#choix [data-a=multi]'); g.goto(U+'#bilan'); 
     # menus
     g.goto(U); g.wait_for_selector('.li'); g.click('.haut .creer'); g.wait_for_timeout(100); g.screenshot(path='54.png'); g.keyboard.press('Escape'); ok('menu Créer fermé au clavier', g.locator('.pan').count()==0 and g.evaluate("document.activeElement.dataset.v")=='creer')
-    g.click('.haut .moi'); g.click('.pan >> text=Signature et classement'); g.wait_for_selector('h1 >> text=Signature'); ok('réglages par le compte', g.locator('.pan').count()==0)
-    g.click('#nav [data-v=asso]'); g.wait_for_selector('h1 >> text=Réunions'); g.click('#nav >> text=Échéances'); g.wait_for_selector('h1 >> text=Échéances'); g.screenshot(path='55.png')
+    g.click('.haut .moi'); g.click('.pan >> text=Réglages'); g.click('.som-ml >> text=Signature et classement'); g.wait_for_selector('h1 >> text=Signature'); ok('réglages par le compte', g.locator('.pan').count()==0)
+    g.click('#nav [data-v=asso]'); g.wait_for_selector('h1 >> text=onseil'); g.click('#nav >> text=Échéances'); g.wait_for_selector('h1 >> text=Échéances'); g.screenshot(path='55.png')
     m=nouvelle(390,844); m.goto(U); m.wait_for_selector('.li'); m.locator('.plus').tap(); m.wait_for_timeout(150); m.screenshot(path='56.png'); m.click('.pan >> text=Tâche'); m.wait_for_selector('dialog'); m.wait_for_timeout(200); ok('créer une tâche au téléphone', m.locator('.pan').count()==0); m.click('dialog [data-x]'); m.locator('.moi').tap(); m.wait_for_timeout(100); m.screenshot(path='57.png'); m.mouse.click(100,700); m.wait_for_timeout(100); ok('toucher à côté ferme', m.locator('.pan').count()==0); m.fill('#gq','convention'); m.wait_for_selector('h1 >> text=Chercher'); ok('recherche du haut', m.input_value('#gq')=='convention'); m.wait_for_timeout(300); m.screenshot(path='58.png')
     b.close()
 print('erreurs:',errs)
