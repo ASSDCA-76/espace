@@ -44,6 +44,16 @@ Huit dossiers Outlook servent aussi de catégories (`CLASSEMENT` dans `js/outils
 
 Envoi programmé (l'heure de départ est confiée à Exchange), transmission d'une facture en un geste, raccourcis sur l'icône (`shortcuts` du manifeste).
 
+## Version 26
+
+« Contributions AG » (`js/contrib.js`) : une fiche par champ (ESS, sécurité civile, communication, finances) pour préparer les diapositives de l'assemblée.
+- Dossiers SharePoint `Application Espace / Contributions / <champ>` : `fiche.json` et les fichiers déposés (`Fichiers/`). Chaque dossier n'est partagé qu'avec les responsables de son champ ; l'administrateur les voit tous.
+- Les responsables sont choisis dans l'annuaire Microsoft 365 depuis « Contributions AG › Gérer les responsables ». Ce choix vaut approbation : la personne est ajoutée à `acces.json` (champ `contrib`), sans autre page. Le lien vers sa fiche part depuis la boîte de l'administrateur.
+- Un responsable qui n'a que des fiches ne voit qu'elles : ni messagerie, ni agenda, ni bouton « Créer ».
+- Enregistrement automatique ; en cas d'enregistrement simultané, les changements des deux personnes sont fusionnés champ par champ.
+- Aperçu des diapositives aux couleurs de la charte ; « Préparer les diapositives » imprime toutes les fiches en PDF 16:9, à charger dans la régie du vote.
+- Finances : l'export AssoConnect (Excel ou CSV) est lu dans le navigateur (`js/xlsx-lecteur.js`) pour proposer les totaux, à vérifier.
+
 ## Version 25.3
 
 « Assemblée » lit l'ordre du jour avec la clé de l'Espace créée dans l'application de vote (Administration > Réglages > « Clé de l'Espace ASSDCA »), car il n'est plus sur la page publique du vote. Un administrateur la colle une fois (« Coller la clé ») ; elle est rangée dans `assemblee.json`, lisible seulement par les personnes autorisées à cet écran. Sans clé, l'écran fonctionne sans l'ordre du jour.

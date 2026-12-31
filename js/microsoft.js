@@ -131,6 +131,21 @@ const M = {
     if (!ouvert) return this.retirePartage(n, email);
     const d = await this.biblio(); return this.g(`/drives/${d}/root:/${enc(this.E(n))}:/invite`, { method: 'POST', headers: J, body: JSON.stringify({ recipients: [{ email }], roles: ['write'], requireSignIn: true, sendInvitation: false }) });
   },
+  /* Contributions AG : un dossier par champ, partagé seulement avec ses responsables */
+  C: k => 'Contributions/' + k,
+  lisContrib(k) { return this.lis(this.E(this.C(k) + '/fiche.json')); },
+  ecrisContrib(k, d, t) { return this.ecris(this.E(this.C(k) + '/fiche.json'), d, t); },
+  partageContrib(k, email, ouvert) { return this.partageFichier(this.C(k), email, ouvert); },
+  async deposeContrib(k, nom, blob) {
+    const d = await this.biblio(), p = `/drives/${d}/root:/${enc(this.E(this.C(k) + '/Fichiers/' + nom))}`;
+    if (blob.size < 4e6) { const r = await this.g(p + ':/content?@microsoft.graph.conflictBehavior=rename', { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: blob }); return { id: r.id, nom: r.name }; }
+    const s = await this.g(p + ':/createUploadSession', { method: 'POST', headers: J, body: JSON.stringify({ item: { '@microsoft.graph.conflictBehavior': 'rename' } }) }), L = 327680 * 16; let fin = null;
+    for (let i = 0; i < blob.size; i += L) { const f = Math.min(i + L, blob.size), r = await fetch(s.uploadUrl, { method: 'PUT', headers: { 'Content-Range': `bytes ${i}-${f - 1}/${blob.size}` }, body: blob.slice(i, f) }); if (!r.ok) throw { msg: 'Le dépôt de ' + nom + ' a échoué.' }; if (r.status === 200 || r.status === 201) fin = await r.json(); }
+    return { id: fin && fin.id, nom: (fin && fin.name) || nom };
+  },
+  // Vignette téléchargée avec le jeton, affichée en adresse locale (blob:) : rien n'est rendu public
+  async vignetteContrib(id) { const d = await this.biblio(), r = await this.g(`/drives/${d}/items/${id}/thumbnails/0/large/content`, { brut: true, vide: true }); return r ? URL.createObjectURL(await r.blob()) : ''; },
+  async oteContrib(id) { const d = await this.biblio(); await this.g(`/drives/${d}/items/${id}`, { method: 'DELETE', vide: true }); },
   partageBureau(email, ouvert) { return this.partageFichier('reunions.json', email, ouvert); },
   partageConseil(email, ouvert) { return this.partageFichier('conseil.json', email, ouvert); },
   async demande(u) {
