@@ -113,9 +113,15 @@ const M = {
   lisConseil() { return this.lis(this.E('conseil.json')); },
   ecrisConseil(d, t) { return this.ecris(this.E('conseil.json'), d, t); },
   // Informations publiques de l'application de vote : aucun adhérent, aucun mot de passe, rien n'y est écrit
-  async lisVote() {
-    if (!CFG.voteBase || !CFG.voteCle) return null; const ct = new AbortController(), t = setTimeout(() => ct.abort(), 12000);
-    try { const r = await fetch(CFG.voteBase + '/rest/v1/rpc/config_publique', { method: 'POST', headers: Object.assign({ apikey: CFG.voteCle }, J), body: '{}', signal: ct.signal, credentials: 'omit' }); if (!r.ok) throw { code: r.status }; return await r.json(); } finally { clearTimeout(t); }
+  // Avec la clé de l'Espace (créée dans les réglages du vote), l'ordre du jour est aussi renvoyé ; sans elle, seules les informations de la page publique
+  async lisVote(cle) {
+    if (!CFG.voteBase || !CFG.voteCle) return null;
+    const appel = async (fn, corps) => { const ct = new AbortController(), t = setTimeout(() => ct.abort(), 12000);
+      try { const r = await fetch(CFG.voteBase + '/rest/v1/rpc/' + fn, { method: 'POST', headers: Object.assign({ apikey: CFG.voteCle }, J), body: JSON.stringify(corps), signal: ct.signal, credentials: 'omit' }); if (!r.ok) throw { code: r.status }; return await r.json(); } finally { clearTimeout(t); } };
+    if (cle) { let v = null; try { v = await appel('config_espace', { k: cle }); } catch (e) { if (e.code !== 404) throw e; }
+      if (v) return Object.assign(v, { _cle: 'ok' });
+      const p = await appel('config_publique', {}); return p && Object.assign(p, { _cle: 'refusee' }); }
+    const p = await appel('config_publique', {}); return p && Object.assign(p, { _cle: 'absente' });
   },
   lisPilotage(k) { return this.lis(this.E(PILOT[k])); },
   ecrisPilotage(k, d, t) { return this.ecris(this.E(PILOT[k]), d, t); },

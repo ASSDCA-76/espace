@@ -44,6 +44,10 @@ Huit dossiers Outlook servent aussi de catégories (`CLASSEMENT` dans `js/outils
 
 Envoi programmé (l'heure de départ est confiée à Exchange), transmission d'une facture en un geste, raccourcis sur l'icône (`shortcuts` du manifeste).
 
+## Version 25.3
+
+« Assemblée » lit l'ordre du jour avec la clé de l'Espace créée dans l'application de vote (Administration > Réglages > « Clé de l'Espace ASSDCA »), car il n'est plus sur la page publique du vote. Un administrateur la colle une fois (« Coller la clé ») ; elle est rangée dans `assemblee.json`, lisible seulement par les personnes autorisées à cet écran. Sans clé, l'écran fonctionne sans l'ordre du jour.
+
 ## Version 25.2
 
 Une rubrique de plus de quatre pages (`charge0` dans `js/app.js`) s'ouvre, sur téléphone et tablette, sur un sommaire rangé par groupes (`#menu-asso`, `#menu-reglages`) au lieu d'une rangée de bulles. Chaque page garde un retour vers son sommaire. Dans `GROUPES`, le quatrième élément d'une page est son groupe et le cinquième sa description. Seules les pages ouvertes à la personne y figurent. Sur ordinateur, le menu de gauche affiche les mêmes groupes.
