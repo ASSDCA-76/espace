@@ -16,7 +16,8 @@ const DOSSIER_SUIVI = 'Espace ASSDCA - suivi';
 const CHAMPS = 'id,subject,from,toRecipients,receivedDateTime,sentDateTime,lastModifiedDateTime,isRead,isDraft,hasAttachments,conversationId,internetMessageId,bodyPreview,categories,webLink,parentFolderId';
 const J = { 'Content-Type': 'application/json' };
 const REPERE = '<div id="espace-cite"><br></div>';
-const FICH = ['acces.json', 'modeles.json', 'reunions.json', 'conseil.json'];
+const FICH = ['acces.json', 'modeles.json', 'reunions.json', 'conseil.json', 'assemblee.json', 'cap2031.json'];
+const PILOT = { assemblee: 'assemblee.json', cap: 'cap2031.json' };
 const decode0 = t => { let c = t.replace(/&amp;/gi, '&'); try { c += decodeURIComponent(c.replace(/%(?![0-9a-f]{2})/gi, '%25')); } catch (e) { /* texte gardé tel quel */ } return c.toLowerCase(); };
 const PERSO = ['signature', 'notes', 'engagements', 'habitudes', 'ecartes', 'programmes', 'facture', 'nouveaux', 'alertes', 'classement', 'visite'];
 // Marque posée sur les rappels de l'Espace, pour ne jamais toucher aux autres rendez-vous
@@ -111,6 +112,9 @@ const M = {
   ecrisBureau(d, t) { return this.ecris(this.E('reunions.json'), d, t); },
   lisConseil() { return this.lis(this.E('conseil.json')); },
   ecrisConseil(d, t) { return this.ecris(this.E('conseil.json'), d, t); },
+  lisPilotage(k) { return this.lis(this.E(PILOT[k])); },
+  ecrisPilotage(k, d, t) { return this.ecris(this.E(PILOT[k]), d, t); },
+  partagePilotage(k, email, ouvert) { return this.partageFichier(PILOT[k], email, ouvert); },
   // Réunions et conseil : chaque fichier n'est partagé qu'avec les personnes à qui l'écran est ouvert
   async partageFichier(n, email, ouvert) {
     if (!ouvert) return this.retirePartage(n, email);

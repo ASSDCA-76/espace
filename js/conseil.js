@@ -209,6 +209,7 @@ const actions = {
   coMail: v => { const m = membre(v), p = String(m.nom).trim().split(/\s+/), pr = p.find(x => /[a-zà-ÿ]/.test(x)) || p[0]; c.redaction({ a: m.email, sujet: 'Bienvenue au conseil d\'administration de l\'ASSDCA', texte: `Bonjour ${pr},\n\nBienvenue au conseil d'administration. Votre mandat court jusqu'au ${date(m.fin)}.\n\nPour bien commencer, un parcours vous attend dans l'Espace ASSDCA, page « Conseil » :\n${etapes().map(e => '- ' + e[1].charAt(0).toLowerCase() + e[1].slice(1)).join(' ;\n')}.\n\n${location.origin + location.pathname.replace(/index\.html$/, '')}#conseil\n\nLe conseil se réunit au moins trois fois par an. Si vous ne pouvez pas venir, prévenez-nous : trois absences sans excuse à la suite valent démission, selon nos statuts.\n\nJe reste disponible pour répondre à vos questions.` }); }
 };
 const vide = () => Object.assign(S, { co: null, coT: null, etatC: '' });
-return { peut, lit, assure, pourJour, vConseil, actions, vide, nb: () => gere() && S.co ? points().length : 0 };
+const dateAssemblee = d => change(x => { x.assemblee = d; }, 'a changé la date de l\'assemblée');
+return { peut, lit, assure, dateAssemblee, pourJour, vConseil, actions, vide, nb: () => gere() && S.co ? points().length : 0 };
 };
 })();

@@ -251,6 +251,7 @@ function local(q) {
   if (S.com) S.com.publications.filter(p => contient(q, p.titre)).slice(0, 6).forEach(p => P(p.titre, 'Publication, ' + c.PST[p.statut].toLowerCase(), 'pub', p.id, 'com'));
   if (S.bu) { S.bu.decisions.filter(d => contient(q, d.texte, d.sujet)).slice(0, 6).forEach(d => P(pj(d.texte), 'Décision du ' + date(d.date), 'decision', d.id, 'reunions')); S.bu.echeances.filter(d => contient(q, d.titre, d.type)).slice(0, 6).forEach(d => P(d.titre, 'Échéance du ' + date(d.date), 'ech', d.id, 'reunions')); S.bu.reunions.filter(d => contient(q, d.titre, ...d.points.flatMap(p => [p.t, p.notes]))).slice(0, 6).forEach(d => P(d.titre, 'Réunion du ' + date(d.date), 'reunion', d.id, 'reunions')); }
   perso('notes').filter(n => contient(q, n.t)).slice(0, 6).forEach(n => P(pj(n.t), 'Note du ' + court(n.le), 'noteVoir', n.id, 'modeles'));
+  r.push(...c.autres(q));
   return r;
 }
 let tempo;
@@ -378,6 +379,7 @@ setInterval(() => { if (!DEMO && S.vue === 'gens' && S.arg && !document.hidden &
 function arrive() { if (S.vue === 'gens' && S.arg && S.pers) litFil(S.arg); if (S.vue === 'chercher') setTimeout(() => { const n = document.getElementById('gq'); if (n) n.focus(); }, 30); gardeNotes().catch(x => dit(erreur(x), { mal: 1 })); }
 const sale = () => !!(S.bu && S.bu.reunions.some(r => r.points.some(p => brou['n' + p.id] != null && brou['n' + p.id] !== p.notes)));
 const vide = () => { Object.keys(brou).forEach(k => delete brou[k]); Object.assign(S, { bu: null, buT: null, etatB: '', gq: '', gr: null, pq: '', fil: {}, teams: null, etatT: '', tmsg: {} }); };
-return { peut, dates, attendre, controleRel, lit, pourJour, vNotes, vAttentes, vReunions, vChercher, vGens, actions, arrive, sale, garde: gardeNotes, vide, alertes, nDois: () => attentes().dois.filter(x => x.avant && x.avant < today()).length };
+const noteDecision = (texte, date, sujet) => change(b => { b.decisions.push({ id: uid(), par: S.moi.nom, texte, date, inst: INST[0], sujet }); }, 'a enregistré une décision');
+return { peut, dates, attendre, noteDecision, controleRel, lit, pourJour, vNotes, vAttentes, vReunions, vChercher, vGens, actions, arrive, sale, garde: gardeNotes, vide, alertes, nDois: () => attentes().dois.filter(x => x.avant && x.avant < today()).length };
 };
 })();
