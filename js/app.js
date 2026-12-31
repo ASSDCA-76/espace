@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const { esc, today, addDays, court, long, uid, initiales, clone, taille, adresses, adresseOk, texteHtml, pluriel, nettoie, monte, lignes, commun, signe, imageOk, carte, classique, plat } = window.O;
-const CFG = window.APP_CONFIG || {}, DEMO = !CFG.clientId, K = DEMO ? window.DEMO : window.MICROSOFT, VERSION = '25';
+const CFG = window.APP_CONFIG || {}, DEMO = !CFG.clientId, K = DEMO ? window.DEMO : window.MICROSOFT, VERSION = '25.1';
 const $ = s => document.querySelector(s);
 
 /* ---------- Référentiels ---------- */
@@ -972,7 +972,7 @@ function fichePub(id) {
 /* ---------- Actions ---------- */
 const BU = window.BUREAU({ autres: q => PI.cherche(q), sauve: m => sauve(m), valids: () => valids(), S, K, CFG, DEMO, MOI, ic, tag, chips, dit, erreur, garde, fais, rend, va: (v, a) => va(v, a), fenetre, champ, val, err, fin2, demandeOui, admin, boites, tous, anciens, decore, cleBox, suit, nomDe, fin, peutApprouver, approbs, PST, redaction, formTache, litAgenda, ouvreMessage, ferme });
 const CO = window.CONSEIL({ S, K, DEMO, ic, tag, dit, erreur, garde, fais, rend, va: (v, a) => va(v, a), fenetre, champ, val, err, fin2, demandeOui, admin, redaction: o => redaction(o), litGens: async () => { if (S.etatU !== 'lit') await litAnnuaire(); }, gens: () => { const h = new Set([...masques(), ...S.acces.boites.map(b => b.adresse)]), p = S.acces.personnes; return [...(S.annu || []).filter(x => !h.has(x.email) || p.some(y => y.email === x.email)), ...p.filter(x => !(S.annu || []).some(y => y.email === x.email))]; }, acces: e => A.omod('conseil', { dataset: { e } }) });
-const PI = window.PILOTAGE({ S, K, ic, tag, dit, erreur, garde, fais, rend, va: (v, a) => va(v, a), fenetre, champ, val, err, fin2, demandeOui, admin, nomDe, avise, caseAvis, veutAvis, sauve: m => sauve(m), noteDecision: (...a) => BU.noteDecision(...a), dateConseil: d => CO.dateAssemblee(d) });
+const PI = window.PILOTAGE({ CFG, S, K, ic, tag, dit, erreur, garde, fais, rend, va: (v, a) => va(v, a), fenetre, champ, val, err, fin2, demandeOui, admin, nomDe, avise, caseAvis, veutAvis, sauve: m => sauve(m), noteDecision: (...a) => BU.noteDecision(...a), dateConseil: d => CO.dateAssemblee(d) });
 const va = (v, a) => { location.hash = v + (a ? '-' + a : ''); };
 function route() { const h = decodeURIComponent(location.hash.slice(1)), i = h.indexOf('-'); S.vue = (i < 0 ? h : h.slice(0, i)) || 'jour'; S.arg = i < 0 ? '' : h.slice(i + 1); if (S.vue !== 'messages') { S.op = false; S.liens = false; } }
 window.addEventListener('hashchange', () => { S.pop = ''; S.multi = null; S.ouvert = null; route(); rend(); BU.arrive(); });

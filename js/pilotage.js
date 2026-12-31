@@ -39,6 +39,15 @@ const REGLES = [
   ['Ordre du jour', 'On vote seulement sur les points inscrits. Le président de séance peut proposer un changement, avec l\'accord de la majorité.', '10'],
   ['Assemblée extraordinaire', 'Pour modifier les statuts : majorité des deux tiers, à bulletin secret.', '12']
 ];
+/* Étapes propres à l'application de vote. « lie » : ouvre cette application */
+const MODELE_VOTE = [
+  ['v-adherents', 'Importer la liste des adhérents dans l\'application de vote', -16, '', 'secrétaire général'],
+  ['v-papier', 'Imprimer et poster les convocations des adhérents sans email', -12, '10', 'secrétaire général', '', -10],
+  ['v-rappels', 'Programmer les rappels par email', -9, '', 'secrétaire général']
+];
+const LIES = ['v-adherents', 'v-papier', 'v-rappels', 'envoi', 'vote', 'emarge'];
+/* Points que l'ordre du jour doit contenir d'après les statuts, et l'étape qui prépare chacun */
+const POINTS = [[/rapport moral/, 'Rapport moral', 'moral'], [/rapport d.?activite/, 'Rapport d\'activité', 'activite'], [/rapport financier/, 'Rapport financier', 'financier'], [/budget previsionnel/, 'Budget prévisionnel', 'budget'], [/verificateur/, 'Élection des vérificateurs aux comptes', ''], [/election .*conseil/, 'Élection du conseil d\'administration', 'candidats', 1]];
 const ETATS = { gris: ['Pas commencé', 'gry', '#98A2B3'], vert: ['Comme prévu', 'grn', '#067647'], orange: ['À surveiller', 'org', '#B54708'], rouge: ['À décider', 'red', '#B42318'] };
 const VAG = () => ({ version: 1, date: '', heure: '', lieu: '', statuts: '2024', etapes: [], passees: [], historique: [] });
 const VCAP = () => ({ version: 1, vote: '', chantiers: [], historique: [] });
@@ -46,7 +55,7 @@ const VCAP = () => ({ version: 1, vote: '', chantiers: [], historique: [] });
 window.PILOTAGE = function (c) {
 const { S, K, ic, tag, dit, erreur, garde, fais, rend, va, fenetre, champ, val, err, fin2, demandeOui } = c, G = window.GUARD;
 const Z = { assemblee: { vide: VAG, nom: 'de l\'assemblée' }, cap: { vide: VCAP, nom: 'CAP 2031' } };
-const init = () => { for (const k in Z) { S['d_' + k] = null; S['t_' + k] = null; S['e_' + k] = ''; } }; init();
+const init = () => { for (const k in Z) { S['d_' + k] = null; S['t_' + k] = null; S['e_' + k] = ''; } S.vo = null; S.etatV = ''; }; init();
 const gere = () => c.admin(), peut = k => gere() || !!(S.pers && S.pers[k]);
 const AG = () => S.d_assemblee, CAP = () => S.d_cap;
 const date = d => d ? new Date(d + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }).replace(/^1 /, '1er ') : '';
@@ -60,7 +69,25 @@ async function litUn(k) {
   catch (e) { S['d_' + k] = null; S['e_' + k] = e.code === 403 ? 'Le fichier n\'est pas encore partagé avec vous. Demandez à un administrateur de l\'Espace de fermer puis rouvrir votre accès à cet écran.' : erreur(e); }
   rend();
 }
-const lit = () => Promise.all(Object.keys(Z).map(litUn));
+const lit = () => Promise.all([...Object.keys(Z).map(litUn), litVote()]);
+/* Application de vote : la date, le lieu et l'ordre du jour y sont déjà réglés, on les reprend au lieu de les ressaisir */
+const MOISL = ['janvier', 'fevrier', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aout', 'septembre', 'octobre', 'novembre', 'decembre'];
+const dateFr = t => { const m = /(\d{1,2})(?:er)?\s+([a-z]+)\s+(\d{4})/.exec(plat(t || '')), i = m ? MOISL.indexOf(m[2]) : -1; return i < 0 ? '' : m[3] + '-' + String(i + 1).padStart(2, '0') + '-' + m[1].padStart(2, '0'); };
+async function litVote() {
+  if (!peut('assemblee')) { S.vo = null; return; }
+  try {
+    const v = await K.lisVote(); if (!v || !v.date_ag || isNaN(new Date(v.date_ag))) { S.vo = null; S.etatV = v === null ? '' : 'vide'; return; }
+    const p = new Date(v.date_ag).toLocaleString('sv-SE', { timeZone: 'Europe/Paris' }), T = x => String(x == null ? '' : x).slice(0, 300);
+    S.vo = { titre: T(v.titre), date: p.slice(0, 10), heure: p.slice(11, 16), accueil: T(v.accueil), lieu: T(v.lieu), adresse: T(v.adresse), odj: (Array.isArray(v.odj) ? v.odj : []).slice(0, 40).map(T), cand: T(v.candidatures), diner: T(v.diner_limite), prix: T(v.diner_prix) }; S.etatV = 'ok';
+  } catch (e) { S.vo = null; S.etatV = 'panne'; }
+  rend();
+}
+const voteBon = () => S.vo && S.vo.date >= today() ? S.vo : null, lieuV = v => [v.lieu, v.adresse].filter(Boolean).join(', ').slice(0, 200);
+// Étapes de l'application de vote qui manquent à la liste
+function neuvesV(ag) {
+  const v = voteBon(); if (!v || v.date !== ag.date) return []; const deja = new Set(ag.etapes.map(e => e.k)), sauf = new Set(ag.sansVote || []), l = MODELE_VOTE.slice(), f = dateFr(v.diner), n = f ? Math.round((new Date(f + 'T12:00') - new Date(ag.date + 'T12:00')) / 864e5) : 1;
+  if (n < 0) l.push(['v-diner', 'Clore les inscriptions au dîner', n, '', 'secrétaire général']); return poseE(l.filter(x => !deja.has(x[0]) && !sauf.has(x[0])));
+}
 async function change(k, fn, action) {
   if (!S['d_' + k]) throw { msg: 'Les données ' + Z[k].nom + ' ne sont pas ouvertes.' };
   for (let i = 0; i < 4; i++) {
@@ -95,36 +122,60 @@ const surEtape = (id, fn, action) => change('assemblee', d => { const e = d.etap
 const vieux = () => AG().statuts === '2024', artA = e => e.art && vieux() ? 'article ' + e.art : '';
 const etatE = e => { const n = ecart(quand(e)); return e.fait ? tag('Fait', 'grn') : n < 0 ? tag('En retard', 'red') : n === 0 ? tag('Aujourd\'hui', 'red') : n <= 7 ? tag(n === 1 ? 'Demain' : 'Dans ' + n + ' jours', 'org') : tag(n <= 30 ? 'Dans ' + n + ' jours' : court(quand(e)), 'gry'); };
 const peutE = e => gere() || aMoi(e);
-const neuves = () => MODELE.map(([k, t, j, art, role, piece, max]) => Object.assign({ id: uid(), k, t, j, art, role, resp: '', respN: '' }, piece ? { piece } : {}, max == null ? {} : { max }));
+const poseE = l => l.map(([k, t, j, art, role, piece, max]) => Object.assign({ id: uid(), k, t, j, art, role, resp: '', respN: '' }, piece ? { piece } : {}, max == null ? {} : { max }));
+const neuves = () => poseE(MODELE);
 function ligneE(e) {
   const p = peutE(e), sous = [e.fait ? 'Fait le ' + court(e.fait) : 'Au plus tard le ' + court(quand(e)), artA(e)].filter(Boolean).join(', '), q = nomR(e) || 'À désigner' + (e.role ? ' (' + e.role + ')' : '');
   return `<div class="li agl"><button type="button" class="cocher${e.fait ? ' oui' : ''}" data-a="agFait" data-v="${e.id}" aria-pressed="${!!e.fait}" aria-label="${e.fait ? 'Rouvrir' : 'Marquer comme fait'} : ${esc(e.t)}"${p ? '' : ' disabled'}>${e.fait ? ic('coche', 16) : ''}</button><button type="button" class="dep g" data-a="agE" data-v="${e.id}"><b>${esc(e.t)}</b><span class="mut">${esc(sous)}<br>${esc(q)}</span></button>${etatE(e)}</div>`;
 }
 function vAssemblee() {
   const o = AG(); if (!o) return `<h1>Assemblée générale</h1><p class="mut vide">${esc(S.e_assemblee && S.e_assemblee !== 'ok' ? S.e_assemblee : 'Lecture en cours…')}</p>`;
-  if (!o.date) return `<header class="tete"><div><h1>Assemblée générale</h1><p class="mut">Toutes les étapes, de la réservation de la salle à la déclaration en préfecture.</p></div></header><section class="card pad">${gere() ? '<p>Indiquez la date : les étapes et leurs dates limites sont posées d\'après les statuts. Vous pourrez tout modifier.</p><div class="wrap"><button type="button" class="b1" data-a="agReg">Préparer une assemblée</button></div>' : '<p>Aucune assemblée n\'est en préparation.</p>'}</section>${passees()}`;
+  const v = voteBon();
+  if (!o.date) return `<header class="tete"><div><h1>Assemblée générale</h1><p class="mut">Toutes les étapes, de la réservation de la salle à la déclaration en préfecture.</p></div></header><section class="card pad">${gere() ? `<p>${v ? `L'application de vote prévoit une assemblée le <b>${date(v.date)} à ${hh(v.heure)}</b>, ${esc(v.lieu)}. Les étapes et leurs dates limites seront posées à partir de cette date.` : 'Indiquez la date : les étapes et leurs dates limites sont posées d\'après les statuts.'} Vous pourrez tout modifier.</p><div class="wrap"><button type="button" class="b1" data-a="agReg">${v ? 'Préparer cette assemblée' : 'Préparer une assemblée'}</button></div>` : '<p>Aucune assemblée n\'est en préparation.</p>'}</section>${vVote()}${passees()}`;
   const l = tri(), faits = l.filter(e => e.fait), F = S.agF === 'moi' && l.some(aMoi) ? 'moi' : 'tout', r = l.filter(e => !e.fait && (F === 'tout' || aMoi(e))), proche = r.filter(e => quand(e) <= addDays(today(), 21)), apres = r.filter(e => quand(e) > addDays(today(), 21)), n = ecart(o.date), pct = l.length ? Math.round(faits.length / l.length * 100) : 0, pieces = l.filter(e => e.piece), sans = l.filter(e => !e.fait && !nomR(e)).length;
-  return `<header class="tete"><div><h1>Assemblée générale</h1><p class="mut">${date(o.date)}${o.heure ? ' à ' + o.heure.replace(':00', ' h').replace(':', ' h ') : ''}${o.lieu ? ', ' + esc(o.lieu) : ''}</p></div>${gere() ? `<div class="wrap"><button type="button" class="b1" data-a="agE" data-v="">${ic('plus', 18)}Étape</button><button type="button" class="b2" data-a="agReg">Modifier</button></div>` : ''}</header>
+  return `<header class="tete"><div><h1>Assemblée générale</h1><p class="mut">${date(o.date)}${o.heure ? ' à ' + hh(o.heure) : ''}${o.lieu ? ', ' + esc(o.lieu) : ''}</p></div>${gere() ? `<div class="wrap"><button type="button" class="b1" data-a="agE" data-v="">${ic('plus', 18)}Étape</button><button type="button" class="b2" data-a="agReg">Modifier</button></div>` : ''}</header>
   <section class="hero agh"><div><b class="gros">${n > 0 ? n : n === 0 ? 'Jour J' : faits.length + ' sur ' + l.length}</b><span>${n > 0 ? (n > 1 ? 'jours' : 'jour') + ' avant l\'assemblée' : n === 0 ? 'l\'assemblée se tient aujourd\'hui' : 'étapes terminées. L\'assemblée a eu lieu'}</span></div><i class="barre"><i style="width:${pct}%"></i></i><p>${n >= 0 ? pluriel(faits.length, 'étape terminée', 'étapes terminées') + ' sur ' + l.length : r.length ? 'Il reste les suites à donner.' : 'Tout est terminé.'}</p></section>
   ${vieux() ? '' : '<div class="avis"><span>Les délais proposés viennent des statuts de 2024. Vérifiez-les avec les statuts en vigueur.</span></div>'}
+  ${vEcart()}
   ${sans && gere() ? `<div class="avis"><span>${pluriel(sans, 'étape n\'a pas encore de responsable', 'étapes n\'ont pas encore de responsable')}.</span><button type="button" class="b2" data-a="agRep">Répartir</button></div>` : ''}
   ${l.some(aMoi) ? `<div class="wrap">${[['tout', 'Toutes les étapes'], ['moi', 'Les miennes (' + l.filter(e => aMoi(e) && !e.fait).length + ')']].map(([k, t]) => `<button type="button" class="chip${F === k ? ' on' : ''}" aria-pressed="${F === k}" data-a="agF" data-v="${k}">${t}</button>`).join('')}</div>` : ''}
   <h2 class="esp">À faire maintenant (${proche.length})</h2><section class="card">${proche.map(ligneE).join('') || '<p class="mut vide">Rien dans les trois prochaines semaines.</p>'}</section>
   ${apres.length ? `<h2 class="esp">Ensuite (${apres.length})</h2><section class="card">${apres.map(ligneE).join('')}</section>` : ''}
+  ${vVote()}
   <h2 class="esp">Documents (${pieces.filter(e => e.lien).length} sur ${pieces.length})</h2><section class="card">${pieces.map(e => `<div class="li"><span class="ico ${e.lien ? 't-grn' : 't-gry'}">${ic(e.lien ? 'coche' : 'modeles', 18)}</span><span class="g"><b>${esc(e.piece)}</b><span class="mut">${e.lien ? 'Lien enregistré' : 'À ajouter'}${nomR(e) ? ', ' + esc(nomR(e)) : ''}</span></span>${e.lien ? `<a class="b2 pt" href="${esc(G.safeHref(e.lien))}" target="_blank" rel="noopener noreferrer">Ouvrir</a>` : peutE(e) ? `<button type="button" class="b2 pt" data-a="agE" data-v="${e.id}">Ajouter</button>` : ''}</div>`).join('') || '<p class="mut vide">Aucun document attendu.</p>'}</section>
   ${faits.length ? `<details class="card esp plie"><summary>Étapes terminées (${faits.length})</summary>${faits.map(ligneE).join('')}</details>` : ''}
   ${vieux() ? `<details class="card esp plie"><summary>Ce que disent les statuts</summary>${REGLES.map(x => `<div class="li"><span class="g"><b>${x[0]}</b><span class="mut">${x[1]} Article ${x[2]}.</span></span></div>`).join('')}<p class="mut vide">Résumé des statuts du 27 janvier 2024. Le texte des statuts fait foi.</p></details>` : ''}
   ${passees()}${gere() && n < 0 ? '<div class="wrap esp"><button type="button" class="b2" data-a="agNeuve">Préparer l\'assemblée suivante</button></div>' : ''}`;
 }
 const passees = () => { const l = (AG() && AG().passees) || []; return l.length ? `<h2 class="esp">Assemblées passées</h2><section class="card">${l.map(p => `<div class="li"><span class="g"><b>${date(p.date)}</b><span class="mut">${p.faits} étapes terminées sur ${p.total}${p.lieu ? ', ' + esc(p.lieu) : ''}</span></span></div>`).join('')}</section>` : ''; };
+const hh = h => h.replace(':00', ' h').replace(':', ' h ');
+// Ce qui diffère entre les deux applications, avec un seul geste pour corriger
+function vEcart() {
+  const o = AG(), v = voteBon(); if (!v || !gere()) return ''; const d = [v.date !== o.date && 'la date (' + date(v.date) + ')', v.heure !== o.heure && 'l\'heure (' + hh(v.heure) + ')', lieuV(v) !== o.lieu && 'le lieu (' + v.lieu + ')'].filter(Boolean), n = d.length ? [] : neuvesV(o);
+  if (d.length) return `<div class="avis"><span>L'application de vote indique autre chose pour ${esc(d.join(', '))}.</span><button type="button" class="b2" data-a="agVote">Reprendre</button></div>`;
+  return n.length ? `<div class="avis"><span>${pluriel(n.length, 'étape liée', 'étapes liées')} à l'application de vote ${n.length > 1 ? 'manquent' : 'manque'} à votre liste : ${esc(n.map(e => e.t.charAt(0).toLowerCase() + e.t.slice(1)).join(' ; '))}.</span><span class="wrap"><button type="button" class="b2" data-a="agAjoute">Ajouter</button><button type="button" class="b2" data-a="agSans">Pas besoin</button></span></div>` : '';
+}
+function vVote() {
+  const v = voteBon(), o = AG(); if (!v) return S.etatV === 'panne' ? '<p class="mut esp">L\'application de vote n\'a pas pu être lue. Le reste fonctionne normalement.</p>' : '';
+  const lu = v.odj.map(plat), manque = POINTS.filter(x => !lu.some(t => x[0].test(t))), oblig = manque.filter(x => !x[3]), f = dateFr(v.cand), lim = addDays(v.date, -10), u = c.CFG.voteUrl || '', lien = (h, t, k) => `<a class="${k}" href="${esc(G.safeHref(h))}" target="_blank" rel="noopener noreferrer">${t}</a>`;
+  return `<h2 class="esp">Dans l'application de vote</h2><section class="card"><div class="ch"><b>${esc(v.titre || 'Assemblée générale')}</b><span class="mut">${date(v.date)} à ${hh(v.heure)}${v.accueil ? ', accueil à partir de ' + esc(v.accueil) : ''}<br>${esc(lieuV(v))}</span></div>
+  ${v.odj.length ? `<h3 class="gt">Ordre du jour</h3>${v.odj.map((t, i) => { const p = POINTS.find(x => x[0].test(plat(t))), e = p && p[2] && o && o.date === v.date ? o.etapes.find(y => y.k === p[2]) : null; return `<div class="li"><b class="num">${i + 1}</b><span class="g">${esc(t)}</span>${e ? (e.fait ? tag('Prêt', 'grn') : `<button type="button" class="b2 pt" data-a="agE" data-v="${e.id}">À préparer</button>`) : ''}</div>`; }).join('')}` : ''}
+  <div class="ch">${v.odj.length && vieux() ? `<p>${oblig.length ? tag('À compléter', 'red') + ' ' + esc('Il manque : ' + oblig.map(x => x[1].charAt(0).toLowerCase() + x[1].slice(1)).join(', ') + '.') : tag('Complet', 'grn') + ' Les points demandés par les statuts y sont.'} <span class="mut">Articles 11 et 19.</span></p>` : ''}${v.cand ? `<p>${f && f > lim ? tag('À corriger', 'red') : tag('Candidatures', 'gry')} Jusqu'au ${esc(v.cand)}.${f && f > lim ? ' Les statuts demandent le ' + date(lim) + ' au plus tard, article 13.' : ''}</p>` : ''}${v.diner ? `<p>${tag('Dîner', 'gry')} Inscriptions jusqu'au ${esc(v.diner)}${v.prix ? ', ' + esc(v.prix) + ' par personne' : ''}.</p>` : ''}
+  ${u ? `<div class="wrap">${gere() ? lien(u + 'admin.html', 'Ouvrir l\'application de vote', 'b1') : ''}${lien(u, 'Page des adhérents', 'b2')}</div>` : ''}<p class="mut">Ces informations se modifient dans l'application de vote. La liste des adhérents, l'émargement et les votes y restent.</p></div></section>`;
+}
+async function repriseV() {
+  const v = voteBon(), o = AG(); if (!v) return;
+  if (v.date !== o.date && !await demandeOui('Reprendre la date de l\'application de vote ?', 'L\'assemblée passe au ' + date(v.date) + '. Les dates limites suivent.', 'Reprendre')) return;
+  return fais(async () => { await change('assemblee', y => Object.assign(y, { date: v.date, heure: v.heure, lieu: lieuV(v) }), 'a repris la date et le lieu de l\'application de vote'); if (S.co && S.co.assemblee !== v.date) await c.dateConseil(v.date).catch(() => dit('Pensez à changer aussi la date dans Conseil, « Réglages du conseil ».', { mal: 1 })); }, 'Date et lieu repris.');
+}
 function formReg(neuve) {
-  const o = AG(), av = neuve ? Object.assign({}, o, { date: '' }) : o, dep = av.date || (S.co && S.co.assemblee > today() ? S.co.assemblee : '');
-  const d = fenetre(`<h2>${av.date ? 'Date et lieu' : 'Préparer une assemblée'}</h2>${champ('ag1', 'Date de l\'assemblée', dep, { t: 'date' })}${champ('ag2', 'Heure', av.heure || '14:00', { t: 'time' })}${champ('ag3', 'Lieu', av.lieu || '', { max: 200 })}<p class="mut">${neuve ? 'La liste est reprise, avec ses responsables. Tout est remis à faire, et les liens vers les documents sont retirés.' : av.date ? 'Si la date change, les dates limites suivent. Celles que vous avez choisies vous-même restent, dans la limite des statuts.' : 'Vingt étapes seront proposées. Vous pourrez en ajouter, en retirer et changer les dates.'}</p>${fin2(av.date ? 'Enregistrer' : 'Continuer', av.date ? '<button type="button" class="b3" id="agx">Effacer la préparation</button>' : '')}`, { ok: async () => {
+  const o = AG(), v = voteBon(), rep = v && v.date !== o.date, av = neuve ? Object.assign({}, o, { date: '' }, rep ? { heure: v.heure, lieu: lieuV(v) } : {}) : !o.date && v ? Object.assign({}, o, { heure: v.heure, lieu: lieuV(v) }) : o, dep = av.date || (rep ? v.date : '') || (S.co && S.co.assemblee > today() ? S.co.assemblee : '');
+  const d = fenetre(`<h2>${av.date ? 'Date et lieu' : 'Préparer une assemblée'}</h2>${champ('ag1', 'Date de l\'assemblée', dep, { t: 'date' })}${champ('ag2', 'Heure', av.heure || '14:00', { t: 'time' })}${champ('ag3', 'Lieu', av.lieu || '', { max: 200 })}<p class="mut">${neuve ? 'La liste est reprise, avec ses responsables. Tout est remis à faire, et les liens vers les documents sont retirés.' : av.date ? 'Si la date change, les dates limites suivent. Celles que vous avez choisies vous-même restent, dans la limite des statuts.' : (v ? 'Date, heure et lieu repris de l\'application de vote. ' : '') + 'Les étapes seront proposées. Vous pourrez en ajouter, en retirer et changer les dates.'}</p>${fin2(av.date ? 'Enregistrer' : 'Continuer', av.date ? '<button type="button" class="b3" id="agx">Effacer la préparation</button>' : '')}`, { ok: async () => {
     const x = { date: val(d, 'ag1'), heure: val(d, 'ag2'), lieu: val(d, 'ag3') }; if (!x.date) return err(d, 'Indiquez la date.'); if (!av.date && x.date <= today()) return err(d, 'Choisissez une date à venir.'); sain(x.lieu);
     const tard = addDays(x.date, -10) < today() && x.date > today() && x.date !== av.date; if (tard && !await demandeOui('Date trop proche ?', 'Les convocations et les candidatures demandent 10 jours. Avec cette date, la limite est déjà passée.', 'Continuer')) return false;
     await change('assemblee', y => {
       if (neuve) { y.passees = [{ date: y.date, lieu: y.lieu, faits: y.etapes.filter(e => e.fait).length, total: y.etapes.length }, ...(y.passees || [])].slice(0, 20); y.etapes.forEach(e => { delete e.fait; delete e.par; delete e.lien; delete e.d; delete e.note; }); }
-      if (!y.date || neuve) y.statuts = (S.co && S.co.statuts) || y.statuts || '2024'; if (!y.etapes.length) y.etapes = neuves(); Object.assign(y, x);
+      if (!y.date || neuve) y.statuts = (S.co && S.co.statuts) || y.statuts || '2024'; const vierge = !y.etapes.length; if (vierge) y.etapes = neuves(); Object.assign(y, x); if (vierge) y.etapes.push(...neuvesV(y));
     }, neuve ? 'a préparé une nouvelle assemblée' : av.date ? 'a modifié la date ou le lieu' : 'a commencé la préparation de l\'assemblée');
     dit(av.date ? 'Assemblée enregistrée.' : 'Étapes posées. Cochez celles qui sont déjà faites.');
     // La page du conseil calcule la date limite des candidatures à partir de la même date
@@ -145,7 +196,7 @@ function formE(id) {
   if (id && !etape(id)) return; if (!id && !tout) return;
   if (!p) { fenetre(`<h2>${esc(e.t)}</h2><dl class="fic"><dt>Responsable</dt><dd>${esc(nomR(e) || 'À désigner')}</dd><dt>Au plus tard le</dt><dd>${date(quand(e))}</dd>${e.piece ? `<dt>Document attendu</dt><dd>${esc(e.piece)}</dd>` : ''}${artA(e) ? `<dt>Statuts</dt><dd>${artA(e)}</dd>` : ''}</dl>${e.note ? `<div class="note pre">${esc(e.note)}</div>` : ''}<div class="wrap fin">${e.lien ? `<a class="b1" href="${esc(G.safeHref(e.lien))}" target="_blank" rel="noopener noreferrer">Ouvrir le document</a>` : ''}<button type="button" class="b2" data-x>Fermer</button></div>`); return; }
   const cand = e.k === 'candidats' && S.co && S.co.membres ? S.co.membres.filter(m => m.etat === 'candidat').length : -1;
-  const d = fenetre(`<h2>${id ? (tout ? 'Étape' : esc(e.t)) : 'Nouvelle étape'}</h2>${tout ? champ('ae1', 'Étape', e.t, { max: 200 }) + champsResp('assemblee', e) + champ('ae2', 'Au plus tard le', id ? quand(e) : '', { t: 'date' }) + (lim ? `<p class="mut">Date limite : ${date(lim)}${artA(e) ? ', ' + artA(e) : ''}.</p>` : '') + champ('ae3', 'Document attendu (facultatif)', e.piece || '', { max: 120 }) : `<p class="mut">Au plus tard le ${date(quand(e))}${artA(e) ? ', ' + artA(e) : ''}</p>`}${cand >= 0 ? `<p class="mut">${pluriel(cand, 'candidature enregistrée', 'candidatures enregistrées')} dans la page Conseil.</p>` : ''}${tout || e.piece ? champ('ae4', 'Lien vers le document', e.lien || '', { max: 900, ph: 'Lien SharePoint, https://' }) : ''}${champ('ae5', 'Note', e.note || '', { t: 'texte', n: 3, max: 1500 })}<label class="case"><input type="checkbox" id="ae6"${e.fait ? ' checked' : ''}>C'est fait</label>${fin2('Enregistrer', id && tout ? '<button type="button" class="b3" id="aex">Supprimer</button>' : '')}`, { ok: async () => {
+  const d = fenetre(`<h2>${id ? (tout ? 'Étape' : esc(e.t)) : 'Nouvelle étape'}</h2>${tout ? champ('ae1', 'Étape', e.t, { max: 200 }) + champsResp('assemblee', e) + champ('ae2', 'Au plus tard le', id ? quand(e) : '', { t: 'date' }) + (lim ? `<p class="mut">Date limite : ${date(lim)}${artA(e) ? ', ' + artA(e) : ''}.</p>` : '') + champ('ae3', 'Document attendu (facultatif)', e.piece || '', { max: 120 }) : `<p class="mut">Au plus tard le ${date(quand(e))}${artA(e) ? ', ' + artA(e) : ''}</p>`}${cand >= 0 ? `<p class="mut">${pluriel(cand, 'candidature enregistrée', 'candidatures enregistrées')} dans la page Conseil.</p>` : ''}${tout || e.piece ? champ('ae4', 'Lien vers le document', e.lien || '', { max: 900, ph: 'Lien SharePoint, https://' }) : ''}${champ('ae5', 'Note', e.note || '', { t: 'texte', n: 3, max: 1500 })}<label class="case"><input type="checkbox" id="ae6"${e.fait ? ' checked' : ''}>C'est fait</label>${LIES.includes(e.k) && c.CFG.voteUrl && gere() ? `<p><a class="b2" href="${esc(G.safeHref(c.CFG.voteUrl + 'admin.html'))}" target="_blank" rel="noopener noreferrer">Ouvrir l'application de vote</a></p>` : ''}${fin2('Enregistrer', id && tout ? '<button type="button" class="b3" id="aex">Supprimer</button>' : '')}`, { ok: async () => {
     const lien = d.querySelector('#ae4') ? val(d, 'ae4') : e.lien || '', note = val(d, 'ae5'), fait = d.querySelector('#ae6').checked, x = { note, lien }; if (lien) { const g = /^https:\/\//i.test(lien) ? G.checkUrl(lien, true) : 'il doit commencer par https://'; if (g) return err(d, 'Lien refusé : ' + g + '.'); } sain(note);
     let r = null; if (tout) { x.t = val(d, 'ae1'); x.piece = val(d, 'ae3'); const q = val(d, 'ae2'); r = litResp(d); if (!x.t || !q) return err(d, 'Indiquez l\'étape et sa date.'); if (lim && q > lim) return err(d, 'Au plus tard le ' + date(lim) + (artA(e) ? ', ' + artA(e) : '') + '.'); sain(x.t, x.piece, r.respN); Object.assign(x, r); if (!id) x.j = Math.round((new Date(q + 'T12:00') - new Date(AG().date + 'T12:00')) / 864e5); else x.d = q === calc(e) ? '' : q; }
     const pose = y => { Object.assign(y, x); if (fait && !y.fait) { y.fait = today(); y.par = S.moi.nom; } if (!fait) { delete y.fait; delete y.par; } }, avis = r && doitAvis(d, r, e);
@@ -153,7 +204,7 @@ function formE(id) {
     dit('Étape enregistrée.'); if (avis) await c.avise(r.resp, 'Assemblée générale : ' + x.t, ['Vous êtes responsable de cette étape de l\'assemblée générale du ' + date(AG().date) + ' : ' + x.t + '.', 'À faire au plus tard le ' + date(val(d, 'ae2')) + '.', note]);
   } });
   if (tout) brancheResp(d, e);
-  const b = d.querySelector('#aex'); if (b) b.onclick = async () => { if (await demandeOui('Supprimer cette étape ?', (e.max != null ? 'Cette étape est demandée par les statuts. ' : '') + '« ' + e.t + ' » sera retirée de la liste.', 'Supprimer')) fais(async () => { await change('assemblee', y => { y.etapes = y.etapes.filter(z => z.id !== id); }, 'a supprimé l\'étape « ' + e.t + ' »'); d.close(); }, 'Étape supprimée.'); };
+  const b = d.querySelector('#aex'); if (b) b.onclick = async () => { if (await demandeOui('Supprimer cette étape ?', (e.max != null ? 'Cette étape est demandée par les statuts. ' : '') + '« ' + e.t + ' » sera retirée de la liste.', 'Supprimer')) fais(async () => { await change('assemblee', y => { y.etapes = y.etapes.filter(z => z.id !== id); if (String(e.k || '').startsWith('v-')) y.sansVote = [...new Set([...(y.sansVote || []), e.k])]; }, 'a supprimé l\'étape « ' + e.t + ' »'); d.close(); }, 'Étape supprimée.'); };
 }
 
 /* ========== CAP 2031 ========== */
@@ -161,7 +212,7 @@ const chantier = id => CAP() && CAP().chantiers.find(x => x.id === id);
 const surC = (id, fn, action) => change('cap', d => { const x = d.chantiers.find(y => y.id === id); if (!x) throw { msg: 'Ce chantier n\'existe plus.' }; fn(x, d); }, action);
 const avance = x => x.etapes.length ? Math.round(x.etapes.filter(e => e.fait).length / x.etapes.length * 100) : 0;
 const retard = x => x.etapes.filter(e => !e.fait && e.d && e.d < today()).length;
-const point = x => x.etat !== 'gris' && avance(x) < 100 && (!x.maj || x.maj < addDays(today(), -92)); // un point est demandé chaque trimestre
+const point = x => !!CAP().vote && x.etat !== 'gris' && avance(x) < 100 && (!x.maj || x.maj < addDays(today(), -92)); // un point est demandé chaque trimestre
 const peutC = x => gere() || aMoi(x);
 const barreC = x => `<i class="barre"><i style="width:${avance(x)}%;background:${ETATS[x.etat][2]}"></i></i>`;
 const suivante = x => x.etapes.filter(e => !e.fait).sort((a, b) => (a.d || '9') < (b.d || '9') ? -1 : 1)[0];
@@ -169,13 +220,13 @@ const ordreC = { rouge: 0, orange: 1, vert: 2, gris: 3 };
 const decisions = () => CAP() ? CAP().chantiers.filter(x => x.decision) : [];
 function vCap() {
   const o = CAP(); if (!o) return `<h1>CAP 2031</h1><p class="mut vide">${esc(S.e_cap && S.e_cap !== 'ok' ? S.e_cap : 'Lecture en cours…')}</p>`;
-  if (!o.vote) return `<header class="tete"><div><h1>CAP 2031</h1><p class="mut">Où en est chaque chantier, sur une seule page.</p></div></header><section class="card pad"><p><b>Le plan d'action n'est pas encore voté.</b></p><p class="mut">Le tableau de bord s'ouvre après le vote de l'assemblée générale. D'ici là, rien n'est saisi.</p>${gere() ? '<div class="wrap"><button type="button" class="b1" data-a="capVote">Le plan d\'action est voté</button></div>' : ''}</section>`;
   if (S.arg.startsWith('c-')) return vChantier(S.arg.slice(2));
   const l = o.chantiers.slice().sort((a, b) => ordreC[a.etat] - ordreC[b.etat] || a.nom.localeCompare(b.nom, 'fr')), D = decisions();
-  return `<header class="tete"><div><h1>CAP 2031</h1><p class="mut">Plan d'action voté le ${date(o.vote)}. Document interne à l'association.</p></div><div class="wrap">${l.length ? `<button type="button" class="b1" data-a="capPres">${ic('bilan', 18)}Présenter</button>` : ''}${gere() ? `<button type="button" class="b2" data-a="capC" data-v="">${ic('plus', 18)}Chantier</button>` : ''}</div></header>
-  ${l.length ? `<section class="card pad chs"><div class="chiffres quatre">${Object.entries(ETATS).map(([k, e]) => { const n = l.filter(x => x.etat === k).length; return `<div><b style="color:${k === 'gris' ? '#475467' : e[2]}">${n}</b><span class="mut">${e[0].toLowerCase()}</span></div>`; }).join('')}</div></section>` : '<p class="mut vide">Aucun chantier enregistré.</p>'}
+  return `<header class="tete"><div><h1>CAP 2031</h1><p class="mut">${o.vote ? 'Plan d\'action voté le ' + date(o.vote) : 'Projet de plan d\'action'}. Document interne à l'association.</p></div><div class="wrap">${l.length ? `<button type="button" class="b1" data-a="capPres">${ic('bilan', 18)}Présenter</button>` : ''}${gere() ? `<button type="button" class="b2" data-a="capC" data-v="">${ic('plus', 18)}Chantier</button>` : ''}</div></header>
+  ${o.vote ? '' : `<div class="avis"><span><b>Le plan d'action n'est pas encore voté.</b><br>Ce tableau est un projet : préparez les chantiers, l'assemblée générale décide.</span>${gere() ? '<button type="button" class="b1" data-a="capVote">Le plan d\'action est voté</button>' : ''}</div>`}
+  ${l.length ? `<section class="card pad chs"><div class="chiffres quatre">${Object.entries(ETATS).map(([k, e]) => { const n = l.filter(x => x.etat === k).length; return `<div><b style="color:${k === 'gris' ? '#475467' : e[2]}">${n}</b><span class="mut">${e[0].toLowerCase()}</span></div>`; }).join('')}</div></section>` : `<section class="card pad"><p><b>Aucun chantier pour l'instant.</b></p>${gere() ? '<p class="mut">Écrivez-les tous d\'un coup, un par ligne. Vous choisirez ensuite le responsable et les étapes de chacun.</p><div class="wrap"><button type="button" class="b1" data-a="capListe">Écrire les chantiers</button></div>' : ''}</section>`}
   ${D.length ? `<h2 class="esp">Décisions attendues (${D.length})</h2><section class="card">${D.map(x => `<button type="button" class="li" data-a="capO" data-v="${x.id}"><span class="g"><b>${esc(x.decision.q)}</b><span class="mut">${esc(x.nom)}${x.decision.le ? ', pour le ' + date(x.decision.le) : ''}</span></span>${tag('À décider', 'red')}</button>`).join('')}</section>` : ''}
-  ${l.length ? `<h2 class="esp">Chantiers (${l.length})</h2><div class="grille">${l.map(x => { const s = suivante(x); return `<button type="button" class="card pc" data-a="capO" data-v="${x.id}"><span class="entre"><span class="tt">${esc(x.nom)}</span>${tag(ETATS[x.etat][0], ETATS[x.etat][1])}</span><span class="entre"><span class="mut">${esc(nomR(x) || 'Responsable à désigner')}</span><b>${avance(x)} %</b></span>${barreC(x)}<span class="mut">${x.diff ? esc(x.diff.length > 110 ? x.diff.slice(0, 110) + '…' : x.diff) : s ? 'Prochaine étape : ' + esc(s.t) + (s.d ? ', ' + court(s.d) : '') : x.etapes.length ? 'Toutes les étapes sont terminées.' : 'Étapes à écrire.'}</span>${retard(x) || point(x) ? `<span class="wrap">${retard(x) ? tag(pluriel(retard(x), 'étape en retard', 'étapes en retard'), 'org') : ''}${point(x) ? tag('Point à faire', 'gry') : ''}</span>` : ''}</button>`; }).join('')}</div>` : ''}`;
+  ${l.length ? `<h2 class="esp">Chantiers (${l.length})</h2><div class="grille">${l.map(x => { const s = suivante(x); return `<button type="button" class="card pc" data-a="capO" data-v="${x.id}"><span class="entre"><span class="tt">${esc(x.nom)}</span>${tag(ETATS[x.etat][0], ETATS[x.etat][1])}</span><span class="entre"><span class="mut">${esc(nomR(x) || 'Responsable à désigner')}</span><b>${avance(x)} %</b></span>${barreC(x)}<span class="mut">${x.diff ? esc(x.diff.length > 110 ? x.diff.slice(0, 110) + '…' : x.diff) : s ? 'Prochaine étape : ' + esc(s.t) + (s.d ? ', ' + court(s.d) : '') : x.etapes.length ? 'Toutes les étapes sont terminées.' : 'Étapes à écrire.'}</span>${retard(x) || point(x) ? `<span class="wrap">${retard(x) ? tag(pluriel(retard(x), 'étape en retard', 'étapes en retard'), 'org') : ''}${point(x) ? tag('Point à faire', 'gry') : ''}</span>` : ''}</button>`; }).join('')}</div>` : ''}${o.vote && gere() ? '<div class="wrap esp"><button type="button" class="b2" data-a="capVote">Corriger la date du vote</button></div>' : ''}`;
 }
 function vChantier(id) {
   const x = chantier(id), r = '<div class="wrap"><button type="button" class="b2" data-a="va" data-v="cap">Retour aux chantiers</button></div>'; if (!x) return r + '<p class="mut vide">Ce chantier n\'existe plus.</p>';
@@ -188,9 +239,15 @@ function vChantier(id) {
   ${(x.decisions || []).length ? `<h2 class="esp">Décisions prises</h2><section class="card">${x.decisions.map(y => `<div class="li"><span class="g"><b>${esc(y.t)}</b><span class="mut">${date(y.le)}${y.q ? ', en réponse à : ' + esc(y.q) : ''}</span></span></div>`).join('')}</section>` : ''}`;
 }
 function formVote() {
-  const ag = AG() && AG().date, d = fenetre(`<h2>Ouvrir le tableau de bord</h2><p>À faire seulement après le vote de l'assemblée générale.</p>${champ('cv1', 'Plan d\'action voté le', ag && ag <= today() ? ag : '', { t: 'date' })}${champ('cv2', 'Chantiers votés, un par ligne', '', { t: 'texte', n: 7, max: 2000 })}<p class="mut">Vous choisirez ensuite le responsable et les étapes de chacun.</p>${fin2('Ouvrir')}`, { ok: async () => {
-    const v = val(d, 'cv1'), l = [...new Set(val(d, 'cv2').split('\n').map(x => x.trim()).filter(Boolean))]; if (!v) return err(d, 'Indiquez la date du vote.'); if (v > today()) return err(d, 'Cette date n\'est pas encore passée. Le tableau de bord s\'ouvre après le vote.'); if (!l.length) return err(d, 'Écrivez au moins un chantier.'); if (l.length > 20) return err(d, 'Vingt chantiers au maximum.'); if (l.some(x => x.length > 120)) return err(d, 'Un nom de chantier est trop long.'); sain(...l);
-    await change('cap', y => { y.vote = v; l.forEach(nom => y.chantiers.push({ id: uid(), nom, but: '', etat: 'gris', resp: '', respN: '', etapes: [], diff: '', decision: null, decisions: [] })); }, 'a ouvert le tableau de bord'); dit('Tableau de bord ouvert.');
+  const o = CAP(), ag = AG() && AG().date, d = fenetre(`<h2>${o.vote ? 'Vote du plan d\'action' : 'Le plan d\'action est voté'}</h2><p>${o.vote ? 'Corrigez la date, ou effacez-la pour revenir à un projet. Les chantiers restent.' : 'À faire seulement après le vote de l\'assemblée générale. Les chantiers préparés restent tels quels, et un point sera demandé chaque trimestre à leurs responsables.'}</p>${champ('cv1', 'Voté le', o.vote || (ag && ag <= today() ? ag : ''), { t: 'date' })}${fin2('Enregistrer')}`, { ok: async () => {
+    const v = val(d, 'cv1'); if (!v && !o.vote) return err(d, 'Indiquez la date du vote.'); if (v > today()) return err(d, 'Cette date n\'est pas encore passée. Le vote se note après l\'assemblée.');
+    await change('cap', y => { y.vote = v; }, v ? 'a noté le vote du plan d\'action' : 'a annulé le vote noté'); dit(v ? 'Vote du plan d\'action noté.' : 'Le plan est de nouveau un projet.');
+  } });
+}
+function formListe() {
+  const d = fenetre(`<h2>Écrire les chantiers</h2>${champ('cv2', 'Un chantier par ligne', '', { t: 'texte', n: 7, max: 2000 })}${fin2('Ajouter')}`, { ok: async () => {
+    const l = [...new Set(val(d, 'cv2').split('\n').map(x => x.trim()).filter(Boolean))]; if (!l.length) return err(d, 'Écrivez au moins un chantier.'); if (l.length > 20) return err(d, 'Vingt chantiers au maximum.'); if (l.some(x => x.length > 120)) return err(d, 'Un nom de chantier est trop long.'); sain(...l);
+    await change('cap', y => { l.filter(n => !y.chantiers.some(x => plat(x.nom) === plat(n))).forEach(nom => y.chantiers.push({ id: uid(), nom, but: '', etat: 'gris', resp: '', respN: '', etapes: [], diff: '', decision: null, decisions: [] })); }, 'a ajouté des chantiers'); dit('Chantiers ajoutés.');
   } });
 }
 function formC(id) {
@@ -229,7 +286,7 @@ function formDec(id) {
 function presente() {
   const o = CAP(), l = o.chantiers.slice().sort((a, b) => ordreC[a.etat] - ordreC[b.etat] || a.nom.localeCompare(b.nom, 'fr')), D = decisions(); if (!l.length) return; let n = 0;
   const et = x => `<span class="pe${x.etat === 'gris' ? ' pg0' : ''}" style="background:${ETATS[x.etat][2]}">${ETATS[x.etat][0]}</span>`;
-  const V = [`<h2>CAP 2031</h2><p>Où en sommes-nous, le ${date(today())}</p><div class="pv">${l.map(x => `<div><span><b>${esc(x.nom)}</b>${x.etat === 'gris' ? '' : `<b>${avance(x)} %</b>`}</span>${barreC(x)}${et(x)}</div>`).join('')}</div>`,
+  const V = [`<h2>CAP 2031</h2><p>${o.vote ? 'Où en sommes-nous' : 'Projet de plan d\'action'}, le ${date(today())}</p><div class="pv">${l.map(x => `<div><span><b>${esc(x.nom)}</b>${x.etat === 'gris' ? '' : `<b>${avance(x)} %</b>`}</span>${barreC(x)}${et(x)}</div>`).join('')}</div>`,
     ...l.filter(x => x.etat !== 'gris').map(x => { const s = suivante(x), f = x.etapes.filter(e => e.fait).slice(-3); return `<div class="ph"><h2>${esc(x.nom)}</h2>${et(x)}</div><p>${esc(nomR(x))}</p><div class="pa1"><b>${avance(x)} %</b>${barreC(x)}</div>${x.decision ? `<div class="pd"><b>Décision attendue</b><br>${esc(x.decision.q)}</div>` : ''}<dl>${f.length ? `<div><dt>Fait</dt><dd>${f.map(e => esc(e.t)).join('<br>')}</dd></div>` : ''}${s ? `<div><dt>Prochaine étape</dt><dd>${esc(s.t)}${s.d ? '<br>' + date(s.d) : ''}</dd></div>` : ''}${x.diff ? `<div><dt>Difficulté</dt><dd>${esc(x.diff)}</dd></div>` : ''}</dl>`; }),
     ...(D.length > 1 ? [`<h2>Ce que le conseil doit décider</h2><ol>${D.map(x => `<li><b>${esc(x.decision.q)}</b><br>${esc(x.nom)}</li>`).join('')}</ol>`] : [])];
   const d = fenetre('<div class="pz" tabindex="-1" aria-live="polite"></div><div class="entre pb"><button type="button" class="b2" id="pp">Précédent</button><span id="pc"></span><button type="button" class="b1" id="ps1">Suivant</button><button type="button" class="b2" data-x>Quitter</button></div>'); d.classList.add('pres'); d.setAttribute('aria-label', 'Présentation');
@@ -257,9 +314,9 @@ function cherche(q) {
   return [...(AG() ? AG().etapes.filter(e => ok(e.t, e.piece, e.note)).slice(0, 6).map(e => ({ t: e.t, s: 'Assemblée générale', a: 'agE', v: e.id, i: 'assemblee' })) : []), ...(CAP() ? CAP().chantiers.filter(x => ok(x.nom, x.but, x.diff, ...x.etapes.map(e => e.t))).slice(0, 6).map(x => ({ t: x.nom, s: 'Chantier CAP 2031', a: 'capO', v: x.id, i: 'cap' })) : [])];
 }
 const actions = {
-  agReg: () => formReg(false), agNeuve: () => formReg(true), agRep: formRep, agE: v => formE(v), agF: v => { S.agF = v; rend(); },
+  agReg: () => formReg(false), agNeuve: () => formReg(true), agRep: formRep, agVote: repriseV, agAjoute: () => fais(() => change('assemblee', y => { y.etapes.push(...neuvesV(y)); }, 'a ajouté les étapes de l\'application de vote'), 'Étapes ajoutées.'), agSans: () => fais(() => change('assemblee', y => { y.sansVote = [...new Set([...(y.sansVote || []), ...neuvesV(y).map(e => e.k)])]; }, 'a écarté les étapes de l\'application de vote'), 'Elles ne seront plus proposées.'), agE: v => formE(v), agF: v => { S.agF = v; rend(); },
   agFait: v => { const e = etape(v); if (!e || !peutE(e)) return; const f = !!e.fait; return fais(() => surEtape(v, x => { if (f) { delete x.fait; delete x.par; } else { x.fait = today(); x.par = S.moi.nom; } }, (f ? 'a rouvert' : 'a terminé') + ' l\'étape « ' + e.t + ' »'), f ? 'Étape à refaire.' : 'Étape terminée.'); },
-  capVote: () => formVote(), capO: v => va('cap', 'c-' + v), capC: v => gere() && formC(v), capPoint: v => formPoint(v), capE: v => formEC(v), capDec: v => formDec(v), capPres: presente,
+  capVote: () => gere() && formVote(), capListe: () => gere() && formListe(), capO: v => va('cap', 'c-' + v), capC: v => gere() && formC(v), capPoint: v => formPoint(v), capE: v => formEC(v), capDec: v => formDec(v), capPres: presente,
   capFait: v => { const [id, k] = v.split('/'), x = chantier(id); if (!x || !peutC(x)) return; const e = x.etapes.find(y => y.id === k), f = !!e.fait; return fais(() => surC(id, y => { const z = y.etapes.find(w => w.id === k); if (!z) throw { msg: 'Cette étape n\'existe plus.' }; if (f) delete z.fait; else z.fait = today(); if (!f && y.etat === 'gris') y.etat = 'vert'; }, (f ? 'a rouvert' : 'a terminé') + ' une étape de « ' + x.nom + ' »'), f ? 'Étape à refaire.' : 'Étape terminée.'); }
 };
 const nb = k => k === 'assemblee' ? restantes().filter(e => quand(e) < today() && (gere() || aMoi(e))).length : gere() ? decisions().length : 0;

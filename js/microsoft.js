@@ -112,6 +112,11 @@ const M = {
   ecrisBureau(d, t) { return this.ecris(this.E('reunions.json'), d, t); },
   lisConseil() { return this.lis(this.E('conseil.json')); },
   ecrisConseil(d, t) { return this.ecris(this.E('conseil.json'), d, t); },
+  // Informations publiques de l'application de vote : aucun adhérent, aucun mot de passe, rien n'y est écrit
+  async lisVote() {
+    if (!CFG.voteBase || !CFG.voteCle) return null; const ct = new AbortController(), t = setTimeout(() => ct.abort(), 12000);
+    try { const r = await fetch(CFG.voteBase + '/rest/v1/rpc/config_publique', { method: 'POST', headers: Object.assign({ apikey: CFG.voteCle }, J), body: '{}', signal: ct.signal, credentials: 'omit' }); if (!r.ok) throw { code: r.status }; return await r.json(); } finally { clearTimeout(t); }
+  },
   lisPilotage(k) { return this.lis(this.E(PILOT[k])); },
   ecrisPilotage(k, d, t) { return this.ecris(this.E(PILOT[k]), d, t); },
   partagePilotage(k, email, ouvert) { return this.partageFichier(PILOT[k], email, ouvert); },

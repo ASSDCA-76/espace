@@ -153,6 +153,11 @@ with sync_playwright() as pw:
             if x.request.method=='OPTIONS': return x.fulfill(status=204,headers=H)
             if u.startswith('https://graph.microsoft.com/v1.0/'): return S.go(x)
             if u.startswith('https://outlook.office.com/up'): up_.append((x.request.headers.get('content-range'),x.request.headers.get('authorization'))); return x.fulfill(status=201,headers=H,body='{}')
+            # Application de vote : informations publiques seulement, lues avec la clé publique et sans aucun jeton de l'Espace
+            if '.supabase.co/' in u:
+                h={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*'}
+                if x.request.method=='OPTIONS': return x.fulfill(status=204,headers=h)
+                S.votes=getattr(S,'votes',[])+[(u,x.request.post_data,dict(x.request.headers))]; v=getattr(S,'voteR',None); return x.fulfill(status=200 if v else 503,headers=h,content_type='application/json',body=json.dumps(v or {}))
             S.dehors.append(u); x.abort()
         g.route('**/*',r); return g
 

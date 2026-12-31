@@ -14,6 +14,10 @@ window.APP_CONFIG = {
   suiviUrl: "https://assdca-76.github.io/suivi-projets/",
   zeusUrl: "https://zeus.assdca.fr/",
   comUrl: "https://assdca-76.github.io/communication/",
+  // Application de vote de l'assemblée : seules ses informations publiques sont lues (date, lieu, ordre du jour). La clé est publique par nature
+  voteUrl: "https://assdca-76.github.io/vote/",
+  voteBase: "https://akhbpmcutcbuaaixcttr.supabase.co",
+  voteCle: "sb_publishable_5vqxgpu7pvAIrD0hJDONIA_-gzUqG8n",
   // Administrateurs de secours : toujours administrateurs
   admins: ["morgan.jovelin@assdca.fr"]
 };

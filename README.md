@@ -44,12 +44,17 @@ Huit dossiers Outlook servent aussi de catégories (`CLASSEMENT` dans `js/outils
 
 Envoi programmé (l'heure de départ est confiée à Exchange), transmission d'une facture en un geste, raccourcis sur l'icône (`shortcuts` du manifeste).
 
+## Version 25.1
+
+- « Assemblée » reprend la date, l'heure, le lieu, l'ordre du jour, la date limite des candidatures et celle du dîner réglés dans l'application de vote (`voteUrl`, `voteBase`, `voteCle` dans `config.js`). Seule sa fonction publique `config_publique` est appelée, en lecture, par les personnes à qui l'écran est ouvert. Ni adhérent, ni émargement, ni vote n'est lu. L'Espace signale les écarts entre les deux applications, les points obligatoires absents de l'ordre du jour et une date de candidature trop tardive, et propose les étapes propres au vote.
+- « CAP 2031 » est visible en entier avant le vote, comme un projet. « Le plan d'action est voté » note la date ; le point trimestriel n'est demandé qu'ensuite.
+
 ## Version 25
 
 Menu Association, deux pages, dans `js/pilotage.js`. Chacune a son propre fichier dans « Application Espace », créé au premier usage et partagé seulement avec les personnes à qui un administrateur ouvre l'écran.
 
 - « Assemblée » (`assemblee.json`) : vingt étapes proposées, dates limites calculées à partir de la date de l'assemblée, délais et articles des statuts de 2024 (`MODELE` et `REGLES`), responsables, documents, reprise de la liste l'année suivante. Un administrateur gère tout ; un responsable tient ses propres étapes. La date est partagée avec la page Conseil. Le vote et l'émargement restent dans leur application.
-- « CAP 2031 » (`cap2031.json`) : tableau de bord des chantiers, ouvert seulement après le vote du plan d'action. État, étapes, difficulté, décision attendue, point demandé chaque trimestre au responsable, présentation plein écran. Aucun chantier réel n'est écrit dans le code.
+- « CAP 2031 » (`cap2031.json`) : tableau de bord des chantiers. État, étapes, difficulté, décision attendue, point demandé chaque trimestre au responsable, présentation plein écran. Aucun chantier réel n'est écrit dans le code.
 - Alertes du téléphone, recherche, copies de sécurité et contrôle des partages prennent en compte ces deux pages.
 
 ## Version 24.1
