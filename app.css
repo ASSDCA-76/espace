@@ -176,3 +176,6 @@ body.seul-ct .creer,body.seul-ct #bot .plus,body.seul-ct .haut form[role=search]
 .ct .ln,.ct-kpi .ln{background:none;border:0;padding:4px 0;color:#1C1C68;font-weight:700;font-size:13px;text-decoration:underline;cursor:pointer;align-self:flex-start}
 .ct .ln:hover{color:#2D2F9A}
 .ct-m figcaption .ln{color:#B42318}
+
+/* Renouvellement des clés Facebook */
+.cle5{gap:16px;margin:14px 0}.cle5 p{margin:4px 0 8px}.lcle{background:#F1F4F4;border-radius:8px;padding:10px 12px;word-break:break-all;user-select:all}

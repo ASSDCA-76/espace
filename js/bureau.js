@@ -14,7 +14,7 @@ const VIDE = () => ({ version: 1, reunions: [], decisions: [], echeances: [], su
 window.BUREAU = function (c) {
 const { S, K, CFG, DEMO, ic, tag, chips, dit, erreur, garde, fais, rend, va, fenetre, champ, val, err, fin2, demandeOui } = c;
 const G = window.GUARD, brou = {};
-Object.assign(S, { bu: null, buT: null, etatB: '', gq: '', gr: null, gc: false, pq: '', fil: {}, teams: null, etatT: '', tmsg: {} });
+Object.assign(S, { cleFb: null, bu: null, buT: null, etatB: '', gq: '', gr: null, gc: false, pq: '', fil: {}, teams: null, etatT: '', tmsg: {} });
 const peut = () => c.admin() || !!(S.pers && S.pers.bureau);
 const jours = d => Math.round((new Date(d + 'T12:00') - new Date(today() + 'T12:00')) / 864e5);
 const sain = (...l) => { for (const t of l) { const g = G.checkString(t); if (g) throw { msg: 'Texte refusé par la sécurité : ' + g + '.' }; } };
@@ -24,9 +24,35 @@ const pj = t => (t || '').length > 90 ? t.slice(0, 90) + '…' : t || '';
 /* ---------- Données communes : réunions, décisions, échéances ---------- */
 async function lit() {
   if (!peut()) { S.bu = null; return; }
-  try { const r = await K.lisBureau(); S.bu = Object.assign(VIDE(), r.data); S.buT = r.etag; S.etatB = 'ok'; }
+  try { const r = await K.lisBureau(); S.bu = Object.assign(VIDE(), r.data); S.buT = r.etag; S.etatB = 'ok'; await litCle(); }
   catch (e) { S.bu = null; S.etatB = e.code === 403 ? 'Le partage du fichier des réunions n\'est pas encore fait pour vous. Demandez à un administrateur de fermer puis rouvrir votre accès « Réunions et échéances ».' : erreur(e); }
   rend();
+}
+/* Clés Facebook et Instagram du relais : la date vient du fichier du relais, elle se remet donc à jour seule à chaque nouvelle clé */
+const JCLE = 21;
+async function litCle() {
+  S.cleFb = null; if (!c.admin() || !K.lisRelais) return;
+  try {
+    const r = (await K.lisRelais()).data; if (!r) return;
+    const perdues = Object.values(r.etat || {}).filter(x => x && x.err === 'cle').length, f = new Date(r.fin || '');
+    if (perdues) S.cleFb = { date: today(), perdues }; else if (!isNaN(f)) S.cleFb = { date: f.toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' }), perdues: 0 };
+  } catch (e) { /* fichier du relais absent ou non partagé : pas de rappel */ }
+}
+const cleE = () => S.cleFb ? [{ id: 'k-fb', type: 'Clé d\'accès', titre: S.cleFb.perdues ? 'Clés Facebook coupées : à refaire' : 'Renouveler les clés Facebook et Instagram', date: S.cleFb.date, rappel: String(JCLE), resp: S.moi.email }] : [];
+const CLE1 = 'me/accounts?limit=100&fields=name,access_token,instagram_business_account';
+function formCle() {
+  const k = S.cleFb; if (!k) return; const bt = (n, u) => lien(n, u, 'b1'), et = (t, h) => `<li><b>${t}</b>${h}</li>`;
+  const d = fenetre(`<h2>${k.perdues ? 'Refaire les clés Facebook' : 'Renouveler les clés Facebook'}</h2>
+  <p>${k.perdues ? `Facebook a coupé l'accès à ${pluriel(k.perdues, 'compte', 'comptes')}. Les chiffres ne se mettent plus à jour dans Communication.` : `À faire avant le <b>${date(k.date)}</b>. Après cette date, les publications et les chiffres n'arrivent plus dans Communication. Vos Pages, elles, continuent normalement.`}</p>
+  <p class="mut">Cinq étapes, avec votre compte Facebook. N'envoyez jamais ces clés à personne, même en capture.</p>
+  <ol class="etapes cle5">
+  ${et('Créer une nouvelle clé', `<p>Ouvrez l'explorateur de Meta. Vérifiez que l'application est « Communication ASSDCA » et que <b>read_insights</b> est dans les autorisations. Si <b>pages_manage_posts</b> y est, enlevez-la. Touchez <b>Generate Access Token</b>, puis validez dans la fenêtre Facebook.</p>${bt('Ouvrir l\'explorateur', 'https://developers.facebook.com/tools/explorer')}`)}
+  ${et('Vérifier sa durée', '<p>Touchez le petit <b>i</b> bleu à gauche de la clé, puis ouvrez-la dans l\'outil de token. Si « Expiration » indique <b>Jamais</b>, passez à la suite. Sinon, touchez <b>Prolonger le token d\'accès</b> tout en bas, copiez la nouvelle clé et collez-la dans l\'explorateur, à la place de l\'ancienne.</p>')}
+  ${et('Afficher les clés des Pages', `<p>Dans la barre du haut de l'explorateur, remplacez le texte par cette ligne, puis touchez <b>Envoyer</b>. Copiez ensuite toute la réponse : appui long, Tout sélectionner, Copier.</p><p class="lcle">${esc(CLE1)}</p><button type="button" class="b1" id="kc">Copier la ligne</button>`)}
+  ${et('La ranger dans GitHub', `<p>Collez la réponse dans la grande case <b>Secret</b>, puis touchez <b>Mettre à jour le secret</b>.</p>${bt('Ouvrir la case des clés', 'https://github.com/ASSDCA-76/relais-communication/settings/secrets/actions/META_PAGES')}`)}
+  ${et('Lancer le relais', `<p>Touchez <b>Exécuter le workflow</b>, puis le bouton vert du même nom. Une coche verte apparaît au bout de quelques minutes : c'est fini.</p>${bt('Ouvrir le relais', 'https://github.com/ASSDCA-76/relais-communication/actions/workflows/relais.yml')}`)}
+  </ol><p class="mut">Rien à noter ici : la prochaine date se met à jour toute seule après la dernière étape.</p><div class="wrap fin"><button type="button" class="b2" data-x>Fermer</button></div>`, { large: 1 });
+  d.querySelector('#kc').onclick = async () => { try { await navigator.clipboard.writeText(CLE1); dit('Ligne copiée.'); } catch (e) { dit('La copie n\'est pas possible ici. Sélectionnez la ligne à la main.', { mal: 1 }); } };
 }
 async function change(fn, action, o) {
   if (!S.bu) throw { msg: 'Les réunions et échéances ne sont pas ouvertes.' };
@@ -43,7 +69,7 @@ const reunion = id => S.bu && S.bu.reunions.find(r => r.id === id);
 const surReunion = (id, fn, action) => change(d => { const r = d.reunions.find(x => x.id === id); if (!r) throw { msg: 'Cette réunion n\'existe plus.' }; fn(r, d); }, action);
 // Prochaine date utile d'une subvention : dépôt, puis bilan à rendre
 const suiteS = s => s.statut === 'prep' && s.limite ? { titre: 'Subvention à déposer : ' + s.financeur, date: s.limite } : s.statut === 'accordee' && s.bilan ? { titre: 'Bilan à rendre : ' + s.financeur, date: s.bilan } : null;
-const dates = () => S.bu ? [...S.bu.echeances.filter(suivie), ...S.bu.subventions.map(s => { const x = suiteS(s); return x && Object.assign(x, { id: 's-' + s.id, type: 'Subvention', rappel: '45', resp: s.resp }); }).filter(Boolean)].filter(e => !e.clos) : [];
+const dates = () => S.bu ? [...cleE(), ...S.bu.echeances.filter(suivie), ...S.bu.subventions.map(s => { const x = suiteS(s); return x && Object.assign(x, { id: 's-' + s.id, type: 'Subvention', rappel: '45', resp: s.resp }); }).filter(Boolean)].filter(e => !e.clos) : [];
 const alertes = () => S.bu ? dates().filter(e => jours(e.date) <= +(e.rappel || 60)).sort((a, b) => a.date < b.date ? -1 : 1) : [];
 const etatE = e => { const j = jours(e.date); return e.clos ? tag('Close', 'gry') : j < 0 ? tag('Dépassée', 'red') : j <= 15 ? tag(j ? 'Dans ' + pluriel(j, 'jour', 'jours') : 'Aujourd\'hui', 'red') : j <= +(e.rappel || 60) ? tag('Dans ' + pluriel(j, 'jour', 'jours'), 'org') : tag(date(e.date), 'gry'); };
 const date = d => new Date(d + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -186,7 +212,7 @@ function verifie(l) {
   } });
 }
 function vEcheances() {
-  const hors = S.bu.echeances.filter(e => !TYPES.includes(e.type)), nv = hors.filter(e => !suivie(e)).length, l = S.bu.echeances.filter(suivie).sort((a, b) => (!!a.clos - !!b.clos) || (a.date < b.date ? -1 : 1));
+  const hors = S.bu.echeances.filter(e => !TYPES.includes(e.type)), nv = hors.filter(e => !suivie(e)).length, l = [...cleE(), ...S.bu.echeances.filter(suivie)].sort((a, b) => (!!a.clos - !!b.clos) || (a.date < b.date ? -1 : 1));
   return `${hors.length ? `<div class="avis esp0"><span>${nv ? pluriel(nv, 'échéance de véhicule n\'est plus suivie', 'échéances de véhicules ne sont plus suivies') + ' ici. Les véhicules relèvent de Zeus.' : pluriel(hors.length, 'échéance n\'est ni une convention ni un agrément', 'échéances ne sont ni des conventions ni des agréments') + '.'}</span><button type="button" class="b2" data-a="echTri">Faire le tri</button></div>` : ''}<div class="wrap esp0"><button type="button" class="b2" data-a="echImport">Coller une liste</button></div><section class="card">${l.map(e => `<button type="button" class="li" data-a="ech" data-v="${e.id}"><span class="g"><b>${esc(e.titre)}</b><span class="mut">${esc(e.type)}, ${date(e.date)}${e.resp ? ', ' + esc(c.nomDe(e.resp)) : ''}</span></span>${etatE(e)}</button>`).join('') || '<p class="mut vide">Ajoutez les conventions engagées par le conseil et les agréments à renouveler. L\'Espace vous prévient avant la date.</p>'}</section>`;
 }
 const quiB = () => S.acces.personnes.filter(p => p.acces === 'admin' || p.bureau);
@@ -344,7 +370,7 @@ const actions = {
   eng: v => formEng(v), engFait: v => fais(() => changePerso('engagements', l => { const e = l.find(x => x.id === v); if (e) e.fait = today(); }), 'C\'est noté.'),
   relance: (v, el) => c.redaction({ a: v, sujet: 'Relance : ' + el.dataset.q, texte: `Bonjour,\n\nJe reviens vers vous au sujet de : ${el.dataset.q}.\n\nPouvez-vous me dire où vous en êtes ?\n\nMerci d'avance,` }),
   sansAttente: v => { const m = c.tous('sentitems').find(x => c.cleBox(x) === v); return m && fais(() => c.suit(m, f => { f.st = 'traite'; }), 'Retiré de la liste.'); },
-  ongR: v => va('reunions', v === 'liste' ? '' : v), ech: v => S.bu && (String(v).startsWith('s-') ? formSub(v.slice(2)) : formEch(v)), sub: v => S.bu && formSub(v), echImport: () => S.bu && formImport(), decision: v => S.bu && formDec(v), reunionNew: () => formReunion(), reunionMod: v => formReunion(v), reunion: v => { c.ferme(); va('reunions', 'r-' + v); },
+  ongR: v => va('reunions', v === 'liste' ? '' : v), ech: v => S.bu && (v === 'k-fb' ? formCle() : String(v).startsWith('s-') ? formSub(v.slice(2)) : formEch(v)), sub: v => S.bu && formSub(v), echImport: () => S.bu && formImport(), decision: v => S.bu && formDec(v), reunionNew: () => formReunion(), reunionMod: v => formReunion(v), reunion: v => { c.ferme(); va('reunions', 'r-' + v); },
   rst: async v => { const r = cour(); if (v === 'close') { const n = r.points.filter(p => !p.fait).length; if (n && !await demandeOui('Terminer la réunion ?', `${pluriel(n, 'point n\'est pas traité', 'points ne sont pas traités')}. Vous pourrez les reprendre à la prochaine réunion.`, 'Terminer')) return; } await fais(async () => { await gardeNotes(); await surReunion(r.id, x => { x.statut = v; }, `a ${v === 'close' ? 'terminé' : 'ouvert'} la réunion « ${r.titre} »`); }); if (v === 'close') actions.rcr(); },
   rpt: v => fais(async () => { await gardeNotes(); await surReunion(cour().id, r => { const p = r.points.find(x => x.id === v); p.fait = !p.fait; }, 'a avancé dans l\'ordre du jour'); }),
   rmonte: v => fais(() => surReunion(cour().id, r => { const i = r.points.findIndex(x => x.id === v); if (i > 0) r.points.splice(i - 1, 0, r.points.splice(i, 1)[0]); }, 'a changé l\'ordre du jour')),
@@ -378,7 +404,7 @@ document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.ke
 setInterval(() => { if (!DEMO && S.vue === 'gens' && S.arg && !document.hidden && S.etatT === 'ok' && chatDe(S.arg)) litChat(S.arg); }, 20000);
 function arrive() { if (S.vue === 'gens' && S.arg && S.pers) litFil(S.arg); if (S.vue === 'chercher') setTimeout(() => { const n = document.getElementById('gq'); if (n) n.focus(); }, 30); gardeNotes().catch(x => dit(erreur(x), { mal: 1 })); }
 const sale = () => !!(S.bu && S.bu.reunions.some(r => r.points.some(p => brou['n' + p.id] != null && brou['n' + p.id] !== p.notes)));
-const vide = () => { Object.keys(brou).forEach(k => delete brou[k]); Object.assign(S, { bu: null, buT: null, etatB: '', gq: '', gr: null, pq: '', fil: {}, teams: null, etatT: '', tmsg: {} }); };
+const vide = () => { Object.keys(brou).forEach(k => delete brou[k]); Object.assign(S, { cleFb: null, bu: null, buT: null, etatB: '', gq: '', gr: null, pq: '', fil: {}, teams: null, etatT: '', tmsg: {} }); };
 const noteDecision = (texte, date, sujet) => change(b => { b.decisions.push({ id: uid(), par: S.moi.nom, texte, date, inst: INST[0], sujet }); }, 'a enregistré une décision');
 return { peut, dates, attendre, noteDecision, controleRel, lit, pourJour, vNotes, vAttentes, vReunions, vChercher, vGens, actions, arrive, sale, garde: gardeNotes, vide, alertes, nDois: () => attentes().dois.filter(x => x.avant && x.avant < today()).length };
 };

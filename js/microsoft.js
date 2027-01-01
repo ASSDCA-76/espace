@@ -220,6 +220,8 @@ const M = {
   },
   async ecrisProjet(id, data, etag) { const d = await this.biblio(); return (await this.g(`/drives/${d}/items/${id}:/projet.json:/content`, { method: 'PUT', headers: Object.assign({ 'If-Match': etag }, J), body: JSON.stringify(data, null, 1) })).eTag; },
   lisCom() { return this.lis(CFG.dossierCom + '/communication.json'); },
+  // Fichier déposé par le relais Facebook et Instagram : seule la date de fin des clés est utilisée ici
+  lisRelais() { return this.lis(CFG.dossierCom + '/Relais/relais.json'); },
   ecrisCom(d, t) { return this.ecris(CFG.dossierCom + '/communication.json', d, t); },
 
   // Dépôt d'un document dans le dossier du projet, au même endroit que Suivi des projets

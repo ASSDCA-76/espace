@@ -98,6 +98,7 @@ const D = {
   async lisProjets() { const d = this.db(); return { annuaire: clone(d.annuaire), projets: Object.keys(d.projets).map(k => ({ key: k, data: clone(d.projets[k]), etag: String(d.v[k]) })) }; },
   async lisProjet(k) { return { key: k, data: clone(this.db().projets[k]), etag: String(this._d.v[k]) }; },
   async ecrisProjet(k, d, t) { return this.e(k, t, () => { this._d.projets[k] = clone(d); }); },
+  async lisRelais() { return { data: this.db().relais || null }; },
   async lisCom() { return this.l('com', this.db().com); },
   async ecrisCom(d, t) { return this.e('com', t, () => { this._d.com = clone(d); }); },
   async depose(k, dossier, nom) { const d = this.db(); (d.docs = d.docs || []).push([k, dossier, nom]); this.garde(); },

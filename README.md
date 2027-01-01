@@ -44,6 +44,10 @@ Huit dossiers Outlook servent aussi de catégories (`CLASSEMENT` dans `js/outils
 
 Envoi programmé (l'heure de départ est confiée à Exchange), transmission d'une facture en un geste, raccourcis sur l'icône (`shortcuts` du manifeste).
 
+## Version 26.1
+
+Échéance « Renouveler les clés Facebook et Instagram », pour les administrateurs seulement : la date de fin est lue dans `Application communication / Relais / relais.json`, donc rien n'est à saisir après un renouvellement. Rappel 21 jours avant, puis 7 jours avant et la veille si les alertes de l'agenda sont activées. La fiche contient la marche à suivre et aucune clé.
+
 ## Version 26
 
 « Contributions AG » (`js/contrib.js`) : une fiche par champ (ESS, sécurité civile, communication, finances) pour préparer les diapositives de l'assemblée.
